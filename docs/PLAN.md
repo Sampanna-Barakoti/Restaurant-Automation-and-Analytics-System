@@ -1,6 +1,6 @@
 # Restaurant Automation & Analytics System — Architecture and Development Plan
 
-Status: **Phase 2 complete. Phase 3 (Flutter foundation) next.**
+Status: **Phase 3 complete. Phase 4 (core restaurant operations) next.**
 
 ---
 
@@ -327,7 +327,14 @@ Dependencies between modules: auth → users/tables → menu → ingredients/rec
   - [x] initial migration `6992e58f9393` applied to `restaurant-automation`; seeds roles, units and settings (NPR, VAT 13%, service charge 10%)
   - [x] enum columns enforced by DB CHECK constraints (39 CHECKs in total); `alembic check` shows no drift; downgrade and upgrade round trip OK
   - [x] 21/21 tests pass
-- [ ] Phase 3: Flutter foundation (dependencies, router, Dio, auth, shells, widgets)
+- [x] Phase 3: Flutter foundation
+  - [x] packages: flutter_bloc, equatable, go_router, dio, flutter_secure_storage, intl (the remaining approved packages are added in the phase that uses them)
+  - [x] `ApiConfig` (`--dart-define=API_BASE_URL`, Android-emulator default), Dio `ApiClient` with bearer token, queued single refresh-and-retry on 401, session-expired stream, `ApiException` with readable messages
+  - [x] tokens in `flutter_secure_storage`; `AuthBloc` (restore session, login, logout, expiry)
+  - [x] GoRouter role redirects (staff are kept inside their own area; the backend still enforces permissions)
+  - [x] theme, responsive `RoleShell` (rail on wide screens, bottom bar on phones, user menu with sign-out), loading/empty/error widgets, login screen with validation
+  - [x] Android: INTERNET permission for release; cleartext HTTP in debug only
+  - [x] `flutter analyze` clean; 11 unit/widget tests; live API test (login, refresh, expiry) passes; `flutter build web` OK
 - [ ] Phase 4: users · tables/QR · menu · recipes · customer ordering · waiter · kitchen · realtime · billing · inventory · waste
 - [ ] Phase 5: analytics
 - [ ] Phase 6: market basket analysis · forecasting · ingredient demand · segmentation · recommendations
