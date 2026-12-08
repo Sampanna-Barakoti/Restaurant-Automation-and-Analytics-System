@@ -1,0 +1,25 @@
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    database_url: str
+    secret_key: str
+    access_token_minutes: int = 30
+    refresh_token_days: int = 7
+    customer_session_hours: int = 6
+
+    # Comma-separated exact origins, plus a regex for local dev ports (Flutter web picks random ports).
+    cors_origins: str = ""
+    cors_origin_regex: str = r"https?://(localhost|127\.0\.0\.1)(:\d+)?"
+
+    media_dir: str = "media"
+    log_level: str = "INFO"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+
+settings = Settings()

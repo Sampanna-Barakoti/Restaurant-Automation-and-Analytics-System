@@ -1,0 +1,49 @@
+import logging
+from pathlib import Path
+
+from fastapi import APIRouter, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+
+from app.core.config import settings
+from app.modules.auth.router import router as auth_router
+from app.modules.users.router import router as users_router
+
+logging.basicConfig(
+    level=settings.log_level, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+)
+
+app = FastAPI(
+    title="Restaurant Automation API",
+    version="1.0.0"
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origin_list,
+    allow_origin_regex=settings.cors_origin_regex or None,
+    allow_credentials=False,  # bearer tokens in headers, no cookies
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+api = APIRouter(prefix="/api/v1")
+api.include_router(auth_router)
+api.include_router(users_router)
+app.include_router(api)
+
+Path(settings.media_dir).mkdir(exist_ok=True)
+app.mount("/media", StaticFiles(directory=settings.media_dir), name="media")
+
+
+@app.get("/")
+def home():
+    return {
+        "message": "Restaurant Automation API is running"
+    }
+
+@app.get("/health")
+def health():
+    return {
+        "status": "healthy"
+    }
