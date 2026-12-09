@@ -13,6 +13,7 @@ import '../../features/auth/view/login_screen.dart';
 import '../../features/billing/data/billing_api.dart';
 import '../../features/billing/view/bills_screen.dart';
 import '../../features/customer/view/customer_app.dart';
+import '../../features/inventory/data/inventory_api.dart';
 import '../../features/inventory/view/inventory_screen.dart';
 import '../../features/kitchen/view/availability_screen.dart';
 import '../../features/kitchen/view/kitchen_screen.dart';
@@ -23,6 +24,8 @@ import '../../features/orders/bloc/orders_cubit.dart';
 import '../../features/orders/data/orders_api.dart';
 import '../../features/orders/view/orders_screen.dart';
 import '../../features/tables/bloc/tables_cubit.dart';
+import '../../features/waste/data/waste_api.dart';
+import '../../features/waste/view/waste_screen.dart';
 import '../../features/tables/data/tables_api.dart';
 import '../../features/tables/view/tables_screen.dart';
 import '../../shared/models/user.dart';
@@ -49,6 +52,7 @@ const _waiterSections = [
 const _kitchenSections = [
   (path: '/kitchen/orders', dest: ShellDestination('Orders', Icons.soup_kitchen_outlined)),
   (path: '/kitchen/menu', dest: ShellDestination('Menu availability', Icons.no_meals_outlined)),
+  (path: '/kitchen/waste', dest: ShellDestination('Waste', Icons.delete_sweep_outlined)),
 ];
 
 /// Active orders with live server push (waiter board and kitchen display).
@@ -154,6 +158,13 @@ GoRouter buildRouter(AuthBloc auth) {
           GoRoute(
             path: '/kitchen/orders',
             builder: (c, _) => BlocProvider(create: _liveOrders, child: const KitchenScreen()),
+          ),
+          GoRoute(
+            path: '/kitchen/waste',
+            builder: (c, _) {
+              final api = c.read<ApiClient>();
+              return WasteScreen(api: WasteApi(api), inventory: InventoryApi(api), menu: MenuApi(api), showSummary: false);
+            },
           ),
           GoRoute(
             path: '/kitchen/menu',

@@ -1,6 +1,6 @@
 # Restaurant Automation & Analytics System — Architecture and Development Plan
 
-Status: **Phase 4 in progress (4.1–4.9 done).**
+Status: **Phase 4 complete (4.1–4.10).** Next: Phase 5, analytics.
 
 ---
 
@@ -228,7 +228,7 @@ Role key: **C** customer session · **W** waiter · **K** kitchen · **A** admin
 | Stock | `GET /inventory/batches?ingredient_id=&include_empty=` (K, A), `GET /inventory/alerts?expiring_within_days=3` (low stock + batches expiring or expired; K, A), `GET /inventory/movements?ingredient_id=&type=` (A), `POST /inventory/adjustments` (signed quantity in any compatible unit; found stock becomes a batch at the latest price, missing stock is taken FEFO) (A) | K, A |
 | Suppliers | `GET/POST/PATCH /suppliers` (deactivate, never delete) | A |
 | Purchases | `GET /purchase-orders?status=`, `POST /purchase-orders` (draft; units validated against each ingredient), `PATCH /purchase-orders/{id}` (draft → ordered, or cancelled; lines editable until received), `POST /purchase-orders/{id}/receive` (one batch per line, quantity and cost converted to the base unit) | A |
-| Waste | `POST /waste`, `GET /waste?from=&to=&reason=` | A (K may record) |
+| Waste | `POST /waste` (ingredient: quantity in any compatible unit, optionally from one batch; dish: whole portions, recipe taken from stock; `cancelled_after_prep` is system-only), `GET /waste?from=&to=&type=&reason=`, `GET /waste/summary?from=&to=` (total, dish vs ingredient, by reason, top 10 items by cost) | K, A |
 | Customer orders | `GET /customer/orders` (this visit only), `POST /customer/orders` (prices taken from the DB; at most 3 pending per visit → 429; sold out → 409), `POST /customer/orders/{id}/cancel` (own orders, only while PENDING) | C |
 | Orders (staff) | `POST /orders` (waiter orders for a table: opens the visit if needed, starts ACCEPTED) | W, A |
 | | `GET /orders?status=&table_id=` (default: all active, oldest first), `GET /orders/{id}` | W, K, A |
@@ -339,7 +339,7 @@ Dependencies between modules: auth → users/tables → menu → ingredients/rec
   - [x] theme, responsive `RoleShell` (rail on wide screens, bottom bar on phones, user menu with sign-out), loading/empty/error widgets, login screen with validation
   - [x] Android: INTERNET permission for release; cleartext HTTP in debug only
   - [x] `flutter analyze` clean; 11 unit/widget tests; live API test (login, refresh, expiry) passes; `flutter build web` OK
-- [ ] Phase 4: core restaurant operations
+- [x] Phase 4: core restaurant operations
   - [x] 4.1 user management: admin Staff screen (list, role filter, create, edit, reset password, deactivate; only changed fields are sent)
   - [x] 4.2 tables and QR codes: backend tables module (CRUD, waiter assignment, manual status rules, open and close visits, QR regeneration, public QR session endpoint, customer token scoped to one visit); Flutter table board (admin manages, waiter operates), QR dialog (`qr_flutter`), admin shell with Tables and Staff sections
   - [x] 4.3 menu and categories: backend CRUD, public filtered menu, image upload, kitchen/admin availability toggle; Flutter admin Menu section (filters, dish grid, category and dish dialogs, photo upload via `image_picker`), kitchen Menu availability screen, shared `Money` (exact paisa), `VegBadge`, `MenuImage`
@@ -349,7 +349,7 @@ Dependencies between modules: auth → users/tables → menu → ingredients/rec
   - [x] 4.7 kitchen display and WebSockets: kitchen start/ready endpoints, in-process WebSocket hub (`app/modules/realtime`) pushing order events to staff and to the table's customer; Flutter `LiveUpdates` client (reconnect with backoff, fresh token, re-sync), live waiter board with "new order" / "order ready" alerts, kitchen display (New → Cooking → Ready columns), live customer order tracking
   - [x] 4.8 billing: bill generation and refresh, admin-only discounts, split payments, admin-only refunds (money only), settlement closes the visit and completes the orders, `bill.updated` pushed live; Flutter bill screen (from the table sheet) with cash change calculator, admin Bills (by day) and Settings sections; the customer phone shows "thank you" after payment instead of reopening the table
   - [x] 4.9 inventory ledger: `app/modules/inventory/ledger.py` is the only code that moves stock; FEFO deduction at Start cooking (idempotent via `stock_deducted_at`, row locks, 409 on shortage), cancel-after-cooking reclassified as waste with a `waste_records` row, ordering-time availability check, suppliers, purchase orders (draft → ordered → received), adjustments, alerts, `stock.low` push; tests assert `current_stock == SUM(movements) == SUM(batch remaining)`; Flutter admin Inventory (Stock with alerts, ingredient batches and ledger, adjust stock; Purchases; Suppliers)
-  - [ ] 4.10 waste
+  - [x] 4.10 waste: waste recording through the ledger (FEFO or a chosen batch, costed at batch prices), dish waste expands the recipe, list and summary; Flutter Waste tab under Inventory (with cost summary), kitchen Waste section, one-tap write-off of expired batches
 - [ ] Phase 5: analytics
 - [ ] Phase 6: market basket analysis · forecasting · ingredient demand · segmentation · recommendations
 - [ ] Phase 7: integration and testing

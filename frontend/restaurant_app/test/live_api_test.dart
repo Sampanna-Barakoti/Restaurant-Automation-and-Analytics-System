@@ -18,6 +18,7 @@ import 'package:restaurant_app/features/orders/data/order.dart';
 import 'package:restaurant_app/features/orders/data/orders_api.dart';
 import 'package:restaurant_app/features/purchasing/data/purchasing_api.dart';
 import 'package:restaurant_app/features/tables/data/tables_api.dart';
+import 'package:restaurant_app/features/waste/data/waste_api.dart';
 import 'package:restaurant_app/shared/models/user.dart';
 
 import 'fakes.dart';
@@ -373,5 +374,38 @@ void main() {
     expect(ledger.map((m) => m.type).toSet(), {'purchase', 'consumption', 'adjustment'});
     expect(ledger.fold<double>(0, (s, m) => s + double.parse(m.quantity)), 200); // ledger == stock
     expect((await inventory.alerts()).lowStock.map((i) => i.id), isNot(contains(rice.id)));
+  }, skip: skip);
+
+  test('waste: ingredient and dish waste leave stock, are costed, and add up in the summary', () async {
+    final admin = ApiClient(tokens: MemoryTokenStorage(), baseUrl: _url);
+    await AuthRepository(admin).login(_email, _password);
+    final tag = DateTime.now().millisecondsSinceEpoch;
+    final inventory = InventoryApi(admin), purchasing = PurchasingApi(admin), waste = WasteApi(admin);
+    final oil = await inventory.saveIngredient(data: {'name': 'Oil $tag', 'base_unit': 'ml'});
+    final cat = await MenuApi(admin).saveCategory(data: {'name': 'Waste $tag'});
+    final fries = await MenuApi(admin).saveItem(
+        data: {'category_id': cat.id, 'name': 'Fries $tag', 'price': '150.00', 'is_vegetarian': true});
+    await inventory.saveRecipe(fries.id, [{'ingredient_id': oil.id, 'quantity': '50', 'unit_code': 'ml'}]);
+    final supplier = await purchasing.saveSupplier(data: {'name': 'Oil Co $tag'});
+    final po = await purchasing.create(supplier.id, [
+      {'ingredient_id': oil.id, 'quantity': '1', 'unit_code': 'l', 'unit_cost': '300'},
+    ]);
+    await purchasing.receive(po.id);
+
+    final before = await waste.summary(from: DateTime.now(), to: DateTime.now());
+    final spilled = await waste.recordIngredient(oil.id, '0.1', 'l', WasteReason.dropped, note: 'Spilled');
+    expect(spilled.costPaisa, 3000); // 100 ml x Rs 0.30
+    final burnt = await waste.recordFood(fries.id, 2, WasteReason.overcooked);
+    expect(burnt.costPaisa, 3000); // 2 x 50 ml
+    await expectLater(waste.recordFood(fries.id, 50, WasteReason.overcooked),
+        throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 409)));
+
+    final oilNow = (await inventory.ingredients()).firstWhere((i) => i.id == oil.id);
+    expect(oilNow.currentStock, '800.000');
+    final after = await waste.summary(from: DateTime.now(), to: DateTime.now());
+    expect(after.totalPaisa - before.totalPaisa, 6000);
+    expect(after.records - before.records, 2);
+    final listed = await waste.list(from: DateTime.now(), to: DateTime.now());
+    expect(listed.where((e) => e.id == spilled.id).single.note, 'Spilled');
   }, skip: skip);
 }

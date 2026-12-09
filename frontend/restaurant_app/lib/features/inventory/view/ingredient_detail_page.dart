@@ -5,12 +5,15 @@ import '../../../core/api/api_client.dart';
 import '../../../core/utils/quantity.dart';
 import '../../../shared/widgets/feedback.dart';
 import '../../../shared/widgets/state_views.dart';
+import '../../waste/data/waste_api.dart';
 import '../data/inventory_api.dart';
 
 /// One ingredient: what's in stock batch by batch, the ledger, and stock-count corrections.
 class IngredientDetailPage extends StatefulWidget {
-  const IngredientDetailPage({super.key, required this.api, required this.ingredient, required this.onEdit});
+  const IngredientDetailPage(
+      {super.key, required this.api, required this.ingredient, required this.onEdit, this.waste});
   final InventoryApi api;
+  final WasteApi? waste; // enables "Write off" on expired batches
   final Ingredient ingredient;
   final VoidCallback onEdit;
 
@@ -59,11 +62,27 @@ class _IngredientDetailPageState extends State<IngredientDetailPage> {
         units: units.where((u) => u.dimension == base.dimension).toList(),
       ),
     );
-    if (done == true) {
-      final fresh = (await widget.api.ingredients()).where((i) => i.id == ing.id).firstOrNull;
-      if (fresh != null && mounted) setState(() => _stock = fresh.currentStock);
-      await _load();
-    }
+    if (done == true) await _refreshStock();
+  }
+
+  Future<void> _refreshStock() async {
+    final fresh = (await widget.api.ingredients()).where((i) => i.id == widget.ingredient.id).firstOrNull;
+    if (fresh != null && mounted) setState(() => _stock = fresh.currentStock);
+    await _load();
+  }
+
+  Future<void> _writeOff(StockBatch b) async {
+    final yes = await confirm(context,
+        title: 'Write off this batch?',
+        message: '${formatQty(b.remainingQty)} ${b.baseUnit} of ${b.ingredientName} will be recorded as expired waste.',
+        action: 'Write off');
+    if (!yes || !mounted) return;
+    final ok = await runAction(
+      context,
+      () => widget.waste!.recordIngredient(b.ingredientId, b.remainingQty, b.baseUnit, WasteReason.expired, batchId: b.id),
+      success: 'Batch written off',
+    );
+    if (ok) await _refreshStock();
   }
 
   @override
@@ -103,6 +122,9 @@ class _IngredientDetailPageState extends State<IngredientDetailPage> {
                     subtitle: Text('Received ${DateFormat.yMMMd().format(b.receivedAt)} · '
                         '${unitCostLabel(b.unitCost, b.baseUnit)}'
                         '${b.expiryDate != null ? ' · expires ${DateFormat.yMMMd().format(b.expiryDate!)}' : ''}'),
+                    trailing: widget.waste != null && (b.daysLeft(today) ?? 0) < 0
+                        ? TextButton(onPressed: () => _writeOff(b), child: const Text('Write off'))
+                        : null,
                   ),
                 const SizedBox(height: 16),
                 Text('Ledger', style: theme.textTheme.titleMedium),

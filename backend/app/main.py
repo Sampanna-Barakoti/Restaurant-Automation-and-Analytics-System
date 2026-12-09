@@ -15,6 +15,7 @@ from app.modules.realtime.router import router as realtime_router
 from app.modules.billing.router import router as billing_router
 from app.modules.inventory.stock_router import router as stock_router
 from app.modules.suppliers.router import router as purchasing_router
+from app.modules.waste.router import router as waste_router
 from app.modules.tables.router import public_router as customer_router
 from app.modules.tables.router import router as tables_router
 from app.modules.users.router import router as users_router
@@ -50,6 +51,7 @@ api.include_router(realtime_router)
 api.include_router(billing_router)
 api.include_router(stock_router)
 api.include_router(purchasing_router)
+api.include_router(waste_router)
 app.include_router(api)
 
 Path(settings.media_dir).mkdir(exist_ok=True)
