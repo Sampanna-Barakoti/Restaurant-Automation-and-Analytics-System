@@ -11,12 +11,13 @@ import 'features/auth/data/auth_repository.dart';
 
 void main() {
   final api = ApiClient(tokens: TokenStorage());
-  runApp(RestaurantApp(authRepository: AuthRepository(api)));
+  runApp(RestaurantApp(api: api, authRepository: AuthRepository(api)));
 }
 
 class RestaurantApp extends StatefulWidget {
-  const RestaurantApp({super.key, required this.authRepository});
+  const RestaurantApp({super.key, required this.api, required this.authRepository});
 
+  final ApiClient api;
   final AuthRepository authRepository;
 
   @override
@@ -36,8 +37,11 @@ class _RestaurantAppState extends State<RestaurantApp> {
 
   @override
   Widget build(BuildContext context) {
-    return RepositoryProvider.value(
-      value: widget.authRepository,
+    return MultiRepositoryProvider(
+      providers: [
+        RepositoryProvider.value(value: widget.api),
+        RepositoryProvider.value(value: widget.authRepository),
+      ],
       child: BlocProvider.value(
         value: _auth,
         child: MaterialApp.router(

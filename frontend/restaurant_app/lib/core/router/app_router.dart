@@ -1,13 +1,33 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/admin/bloc/users_cubit.dart';
+import '../../features/admin/data/users_api.dart';
+import '../../features/admin/view/staff_screen.dart';
 import '../../features/auth/bloc/auth_bloc.dart';
 import '../../features/auth/view/login_screen.dart';
+import '../../features/tables/bloc/tables_cubit.dart';
+import '../../features/tables/data/tables_api.dart';
+import '../../features/tables/view/tables_screen.dart';
 import '../../shared/models/user.dart';
+import '../../shared/widgets/role_shell.dart';
 import '../../shared/widgets/staff_home.dart';
 import '../../shared/widgets/state_views.dart';
+import '../api/api_client.dart';
+
+/// Admin sections, in navigation order. Add a section here as each admin module is built.
+const _adminSections = [
+  (path: '/admin/tables', dest: ShellDestination('Tables', Icons.table_restaurant_outlined)),
+  (path: '/admin/staff', dest: ShellDestination('Staff', Icons.people_outline)),
+];
+
+Widget _tablesBoard(BuildContext context, {required bool canManage}) => BlocProvider(
+      create: (c) => TablesCubit(TablesApi(c.read<ApiClient>()))..load(),
+      child: TablesScreen(canManage: canManage),
+    );
 
 /// Role-aware routing. This only shapes navigation; the backend enforces every permission.
 GoRouter buildRouter(AuthBloc auth) {
@@ -20,8 +40,43 @@ GoRouter buildRouter(AuthBloc auth) {
           path: '/splash',
           builder: (_, _) => const Scaffold(body: LoadingView(message: 'Starting…'))),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
-      for (final role in UserRole.values)
-        GoRoute(path: role.homePath, builder: (_, _) => StaffHomeScreen(role: role)),
+
+      // Admin
+      GoRoute(path: '/admin', redirect: (_, _) => _adminSections.first.path),
+      ShellRoute(
+        builder: (context, state, child) {
+          final index = _adminSections.indexWhere((s) => state.matchedLocation.startsWith(s.path));
+          return RoleShell(
+            title: UserRole.admin.label,
+            destinations: [for (final s in _adminSections) s.dest],
+            selectedIndex: index < 0 ? 0 : index,
+            onDestinationSelected: (i) => context.go(_adminSections[i].path),
+            body: child,
+          );
+        },
+        routes: [
+          GoRoute(path: '/admin/tables', builder: (c, _) => _tablesBoard(c, canManage: true)),
+          GoRoute(
+            path: '/admin/staff',
+            builder: (c, _) => BlocProvider(
+              create: (c) => UsersCubit(UsersApi(c.read<ApiClient>()))..load(),
+              child: const StaffScreen(),
+            ),
+          ),
+        ],
+      ),
+
+      // Waiter
+      GoRoute(
+        path: '/waiter',
+        builder: (c, _) => RoleShell(
+          title: 'Tables',
+          body: _tablesBoard(c, canManage: false),
+        ),
+      ),
+
+      // Kitchen (queue arrives with Phase 4.6)
+      GoRoute(path: '/kitchen', builder: (_, _) => const StaffHomeScreen(role: UserRole.kitchen)),
     ],
   );
 }

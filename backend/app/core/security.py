@@ -40,3 +40,16 @@ def create_user_tokens(user_id: int, role: str, token_version: int) -> dict:
         "token_type": "bearer",
         "role": role,
     }
+
+
+def create_customer_token(session_id: int, table_id: int) -> str:
+    """Anonymous token scoped to one dining session (table visit). No refresh: rescanning the QR
+    issues a new one while the visit is still open."""
+    return create_token(
+        f"session:{session_id}",
+        "access",
+        timedelta(hours=settings.customer_session_hours),
+        role="customer",
+        sid=session_id,
+        tid=table_id,
+    )

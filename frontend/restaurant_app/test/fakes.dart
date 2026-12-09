@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:restaurant_app/core/api/api_client.dart';
+import 'package:restaurant_app/core/api/token_storage.dart';
 import 'package:restaurant_app/features/auth/data/auth_repository.dart';
 import 'package:restaurant_app/shared/models/user.dart';
 
@@ -28,3 +29,22 @@ class FakeAuthRepository implements AuthRepository {
   @override
   Future<void> logout() async => session = null;
 }
+
+class MemoryTokenStorage extends TokenStorage {
+  String? access, refresh;
+  @override
+  Future<String?> get accessToken async => access;
+  @override
+  Future<String?> get refreshToken async => refresh;
+  @override
+  Future<void> save({required String access, required String refresh}) async {
+    this.access = access;
+    this.refresh = refresh;
+  }
+
+  @override
+  Future<void> clear() async => access = refresh = null;
+}
+
+/// ApiClient that never touches secure storage; network calls fail fast (nothing listens there).
+ApiClient offlineApi() => ApiClient(tokens: MemoryTokenStorage(), baseUrl: 'http://127.0.0.1:9/api/v1');

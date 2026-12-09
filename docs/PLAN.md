@@ -1,6 +1,6 @@
 # Restaurant Automation & Analytics System — Architecture and Development Plan
 
-Status: **Phase 3 complete. Phase 4 (core restaurant operations) next.**
+Status: **Phase 4 in progress (4.1–4.2 done).**
 
 ---
 
@@ -217,9 +217,9 @@ Role key: **C** customer session · **W** waiter · **K** kitchen · **A** admin
 | Module | Endpoints | Roles |
 |---|---|---|
 | Auth | `POST /auth/login`, `POST /auth/refresh`, `GET /auth/me` | P / any |
-| Table session | `POST /public/tables/{qr_token}/session` → customer token scoped to that table visit | P |
+| Table session | `POST /public/tables/{qr_token}/session` → customer token scoped to that table visit; `GET /customer/session` | P / C |
 | Users | `GET/POST /users`, `GET/PATCH /users/{id}` (deactivate by setting `is_active=false`; users are never hard-deleted) | A |
-| Tables | `GET /tables`, `POST/PATCH /tables/{id}`, `PATCH /tables/{id}/status`, `POST /tables/{id}/regenerate-qr`, `POST /tables/{id}/sessions` (waiter opens) | W, A |
+| Tables | `GET /tables?include_inactive=`, `POST /tables`, `PATCH /tables/{id}`, `POST /tables/{id}/regenerate-qr` (A); `PATCH /tables/{id}/status` (manual statuses only, no open visit), `POST /tables/{id}/sessions` (open visit, idempotent), `POST /tables/{id}/sessions/close` (only visits without orders) | W, A |
 | Menu | `GET /menu/categories`, `GET /menu/items?q=&category=&veg=` | P |
 | | `POST/PATCH /menu/categories/{id}`, `POST/PATCH /menu/items/{id}`, `POST /menu/items/{id}/image` | A |
 | Recipes | `GET /menu/items/{id}/recipe` (with cost), `PUT /menu/items/{id}/recipe` | A (K read-only) |
@@ -335,7 +335,14 @@ Dependencies between modules: auth → users/tables → menu → ingredients/rec
   - [x] theme, responsive `RoleShell` (rail on wide screens, bottom bar on phones, user menu with sign-out), loading/empty/error widgets, login screen with validation
   - [x] Android: INTERNET permission for release; cleartext HTTP in debug only
   - [x] `flutter analyze` clean; 11 unit/widget tests; live API test (login, refresh, expiry) passes; `flutter build web` OK
-- [ ] Phase 4: users · tables/QR · menu · recipes · customer ordering · waiter · kitchen · realtime · billing · inventory · waste
+- [ ] Phase 4: core restaurant operations
+  - [x] 4.1 user management: admin Staff screen (list, role filter, create, edit, reset password, deactivate; only changed fields are sent)
+  - [x] 4.2 tables and QR codes: backend tables module (CRUD, waiter assignment, manual status rules, open and close visits, QR regeneration, public QR session endpoint, customer token scoped to one visit); Flutter table board (admin manages, waiter operates), QR dialog (`qr_flutter`), admin shell with Tables and Staff sections
+  - [ ] 4.3 menu and categories (with images)
+  - [ ] 4.4 ingredients, units and recipes
+  - [ ] 4.5 customer ordering (QR landing screen, menu, cart, order, tracking)
+  - [ ] 4.6 waiter order management · 4.7 kitchen display and WebSockets
+  - [ ] 4.8 billing · 4.9 inventory ledger · 4.10 waste
 - [ ] Phase 5: analytics
 - [ ] Phase 6: market basket analysis · forecasting · ingredient demand · segmentation · recommendations
 - [ ] Phase 7: integration and testing

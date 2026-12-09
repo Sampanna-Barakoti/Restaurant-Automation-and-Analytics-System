@@ -6,7 +6,7 @@ import 'fakes.dart';
 
 void main() {
   testWidgets('sign in, land on own dashboard, sign out', (tester) async {
-    await tester.pumpWidget(RestaurantApp(authRepository: FakeAuthRepository()));
+    await tester.pumpWidget(RestaurantApp(api: offlineApi(), authRepository: FakeAuthRepository()));
     await tester.pumpAndSettle();
     expect(find.text('Staff sign in'), findsOneWidget);
 
@@ -27,8 +27,9 @@ void main() {
     await tester.enterText(find.widgetWithText(TextFormField, 'Password'), 'right-password');
     await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();
-    expect(find.text('Welcome, Sita Sharma'), findsOneWidget);
-    expect(find.text('Waiter'), findsOneWidget);
+    // Waiters land on the tables board (no backend in widget tests, so it shows its error state).
+    expect(find.text('Tables'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
 
     // Sign out returns to login
     await tester.tap(find.byTooltip('Account'));

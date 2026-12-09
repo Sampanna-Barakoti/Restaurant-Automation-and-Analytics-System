@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.security import decode_token
+from app.modules.tables.models import DiningSession, SessionStatus
 from app.modules.users.models import RoleName, User
 
 DB = Annotated[Session, Depends(get_db)]
@@ -18,13 +19,17 @@ _unauthorized = HTTPException(
 )
 
 
+def _decode(token: str) -> dict:
+    try:
+        return decode_token(token)
+    except jwt.PyJWTError:
+        raise _unauthorized
+
+
 def load_user_from_token(db: Session, token: str, expected_type: str) -> User:
     """Token must be valid AND the user still active with the same token_version,
     so deactivation / password change take effect immediately, not at token expiry."""
-    try:
-        payload = decode_token(token)
-    except jwt.PyJWTError:
-        raise _unauthorized
+    payload = _decode(token)
     if payload.get("type") != expected_type or not str(payload.get("sub", "")).isdigit():
         raise _unauthorized
     user = db.get(User, int(payload["sub"]))
@@ -52,3 +57,21 @@ def require_roles(*roles: RoleName):
 
 
 AdminUser = Annotated[User, Depends(require_roles(RoleName.ADMIN))]
+StaffUser = Annotated[User, Depends(require_roles(RoleName.ADMIN, RoleName.WAITER))]
+
+
+def get_customer_session(db: DB, token: Annotated[str, Depends(oauth2_scheme)]) -> DiningSession:
+    """Customer principal: the open table visit their QR token belongs to."""
+    payload = _decode(token)
+    sid = payload.get("sid")
+    if payload.get("type") != "access" or payload.get("role") != RoleName.CUSTOMER or not isinstance(sid, int):
+        raise _unauthorized
+    session = db.get(DiningSession, sid)
+    if session is None or session.status != SessionStatus.OPEN:
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED, "This table visit has ended. Please scan the table QR code again."
+        )
+    return session
+
+
+CustomerSession = Annotated[DiningSession, Depends(get_customer_session)]

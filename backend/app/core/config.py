@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     cors_origins: str = ""
     cors_origin_regex: str = r"https?://(localhost|127\.0\.0\.1)(:\d+)?"
 
+    # Where the customer web app is served; table QR codes point to <this>/#/t/<qr_token>.
+    customer_app_url: str = "http://localhost:5000"
+
     media_dir: str = "media"
     log_level: str = "INFO"
 
