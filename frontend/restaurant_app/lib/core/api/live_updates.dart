@@ -82,6 +82,17 @@ class LiveUpdates {
     _retry = Timer(Duration(seconds: seconds), _connect);
   }
 
+  /// Reconnect now (e.g. the customer started a new visit, so the token changed).
+  void restart() {
+    if (_api == null || _closed) return;
+    _retry?.cancel();
+    _sub?.cancel();
+    _channel?.sink.close();
+    _channel = null;
+    _attempt = 0;
+    unawaited(_connect());
+  }
+
   Future<void> close() async {
     _closed = true;
     _retry?.cancel();

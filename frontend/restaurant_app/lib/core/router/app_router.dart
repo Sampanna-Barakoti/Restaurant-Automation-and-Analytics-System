@@ -6,9 +6,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/admin/bloc/users_cubit.dart';
 import '../../features/admin/data/users_api.dart';
+import '../../features/admin/view/settings_screen.dart';
 import '../../features/admin/view/staff_screen.dart';
 import '../../features/auth/bloc/auth_bloc.dart';
 import '../../features/auth/view/login_screen.dart';
+import '../../features/billing/data/billing_api.dart';
+import '../../features/billing/view/bills_screen.dart';
 import '../../features/customer/view/customer_app.dart';
 import '../../features/inventory/bloc/ingredients_cubit.dart';
 import '../../features/inventory/data/inventory_api.dart';
@@ -35,7 +38,9 @@ const _adminSections = [
   (path: '/admin/tables', dest: ShellDestination('Tables', Icons.table_restaurant_outlined)),
   (path: '/admin/menu', dest: ShellDestination('Menu', Icons.restaurant_menu)),
   (path: '/admin/ingredients', dest: ShellDestination('Ingredients', Icons.kitchen_outlined)),
+  (path: '/admin/bills', dest: ShellDestination('Bills', Icons.receipt_long)),
   (path: '/admin/staff', dest: ShellDestination('Staff', Icons.people_outline)),
+  (path: '/admin/settings', dest: ShellDestination('Settings', Icons.settings_outlined)),
 ];
 
 const _waiterSections = [
@@ -103,6 +108,8 @@ GoRouter buildRouter(AuthBloc auth) {
               child: const IngredientsScreen(),
             ),
           ),
+          GoRoute(path: '/admin/bills', builder: (c, _) => BillsScreen(api: BillingApi(c.read<ApiClient>()))),
+          GoRoute(path: '/admin/settings', builder: (c, _) => SettingsScreen(api: BillingApi(c.read<ApiClient>()))),
           GoRoute(
             path: '/admin/staff',
             builder: (c, _) => BlocProvider(

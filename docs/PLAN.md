@@ -1,6 +1,6 @@
 # Restaurant Automation & Analytics System — Architecture and Development Plan
 
-Status: **Phase 4 in progress (4.1–4.7 done).**
+Status: **Phase 4 in progress (4.1–4.8 done).**
 
 ---
 
@@ -236,9 +236,10 @@ Role key: **C** customer session · **W** waiter · **K** kitchen · **A** admin
 | | `POST /orders/{id}/start` (stock deduction and the short-stock 409 are added in 4.9), `/ready` | K, A |
 | | `POST /orders/{id}/served` | W, K |
 | | `POST /orders/{id}/cancel` (reason required; after cooking: A only) | W, A |
-| Billing | `POST /sessions/{id}/bill`, `GET /bills/{id}`, `GET /bills?from=&to=` | C (view own), W, A |
-| | `POST /bills/{id}/discount` | A |
-| | `POST /bills/{id}/payments`, `POST /bills/{id}/refund` | W, A (refund: A) |
+| Billing | `POST /sessions/{id}/bill` (create, or refresh until the first payment; 409 while any order is unserved), `GET /bills/{id}` (W, A), `GET /bills?from=&to=` (A), `GET /customer/bill` (C, own visit) | C, W, A |
+| | `POST /bills/{id}/discount` (amount or percent, reason required, before any payment) | A |
+| | `POST /bills/{id}/payments` (never more than due; full payment completes the orders, closes the visit, table → cleaning), `POST /bills/{id}/refund` (money only) | W, A (refund: A) |
+| Settings | `GET /settings` (any staff), `PATCH /settings` (name, VAT %, service %; existing bills keep their rates) | A |
 | Analytics | `GET /analytics/{summary, sales, items, categories, inventory, waste, profitability}?from=&to=&granularity=&category=&item=` | A |
 | ML | `POST /ml/train/{sales_forecast,ingredient_forecast,basket,segmentation}`, `GET /ml/runs` | A |
 | | `GET /ml/forecast/sales`, `GET /ml/forecast/ingredients`, `GET /ml/basket/rules` | A |
@@ -254,6 +255,7 @@ Interactive API docs are generated automatically at `/docs`. A Postman collectio
 ## 8. Analytics and ML approach
 
 - **Analytics** are SQL aggregations over orders, order items, stock movements and waste records, using **completed (paid) orders only**.
+- **Bill maths** (rounded half-up to the paisa at each step): base = subtotal − discount; service charge = base × service %; VAT = (base + service charge) × VAT %; total = base + service charge + VAT. Only served orders are billed. New orders are refused while a bill is part-paid.
 - **Gross profit** = revenue − ingredient cost (the actual FEFO batch cost). **Net profit is not reported**, because operating expenses are not recorded.
 - **Market basket analysis** uses mlxtend Apriori on completed orders, one basket per order. It returns support, confidence and lift. Below a minimum number of multi-item orders (default 100), the API returns `insufficient_data` instead of rules.
 - **Sales forecasting** compares scikit-learn regression on lag, rolling and calendar features against a seasonal-naive baseline. It uses a **time-based train/test split**, so no data is shuffled across time, and reports MAE and RMSE on the held-out recent period. A model must beat the baseline before it is shown as useful.
@@ -345,7 +347,8 @@ Dependencies between modules: auth → users/tables → menu → ingredients/rec
   - [x] 4.5 customer ordering: order state machine service (every transition audited in `order_status_history`), customer order endpoints; Flutter Web customer app at `/#/t/<qr_token>` (no login): menu with search, veg and category filters, cart with per-dish notes, confirmation dialog, My orders with progress steps and cancel-while-pending; status refreshes every 10 s until WebSockets arrive in 4.7
   - [x] 4.6 waiter order management: staff order endpoints (accept, reject, edit before cooking, cancel, served, order for a table) with row locks so two waiters can't both act; Flutter waiter area with Orders and Tables tabs, order board (needs confirmation / in progress), reason dialogs, order editor reusing the customer menu and cart; board refreshes every 10 s
   - [x] 4.7 kitchen display and WebSockets: kitchen start/ready endpoints, in-process WebSocket hub (`app/modules/realtime`) pushing order events to staff and to the table's customer; Flutter `LiveUpdates` client (reconnect with backoff, fresh token, re-sync), live waiter board with "new order" / "order ready" alerts, kitchen display (New → Cooking → Ready columns), live customer order tracking
-  - [ ] 4.8 billing · 4.9 inventory ledger · 4.10 waste
+  - [x] 4.8 billing: bill generation and refresh, admin-only discounts, split payments, admin-only refunds (money only), settlement closes the visit and completes the orders, `bill.updated` pushed live; Flutter bill screen (from the table sheet) with cash change calculator, admin Bills (by day) and Settings sections; the customer phone shows "thank you" after payment instead of reopening the table
+  - [ ] 4.9 inventory ledger · 4.10 waste
 - [ ] Phase 5: analytics
 - [ ] Phase 6: market basket analysis · forecasting · ingredient demand · segmentation · recommendations
 - [ ] Phase 7: integration and testing

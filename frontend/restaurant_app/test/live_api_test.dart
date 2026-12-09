@@ -10,6 +10,7 @@ import 'package:restaurant_app/core/api/api_client.dart';
 import 'package:restaurant_app/core/api/live_updates.dart';
 import 'package:restaurant_app/features/admin/data/users_api.dart';
 import 'package:restaurant_app/features/auth/data/auth_repository.dart';
+import 'package:restaurant_app/features/billing/data/billing_api.dart';
 import 'package:restaurant_app/features/customer/data/customer_api.dart';
 import 'package:restaurant_app/features/inventory/data/inventory_api.dart';
 import 'package:restaurant_app/features/menu/data/menu_api.dart';
@@ -276,5 +277,51 @@ void main() {
 
     await staffLive.close();
     await phoneLive.close();
+  }, skip: skip);
+
+  test('billing: bill, discount, split payment, visit closes, rates frozen', () async {
+    final admin = ApiClient(tokens: MemoryTokenStorage(), baseUrl: _url);
+    await AuthRepository(admin).login(_email, _password);
+    final tag = DateTime.now().millisecondsSinceEpoch;
+    final tables = TablesApi(admin);
+    var table = await tables.create(number: 5000 + tag % 999, capacity: 2);
+    final menu = MenuApi(admin);
+    final cat = await menu.saveCategory(data: {'name': 'Bill $tag'});
+    final dish = await menu.saveItem(
+        data: {'category_id': cat.id, 'name': 'Bill Dish $tag', 'price': '400.00', 'is_vegetarian': true});
+
+    final phone = CustomerApi(ApiClient(tokens: MemoryTokenStorage(), baseUrl: _url));
+    final visit = await phone.startVisit(table.qrUrl.split('/#/t/').last);
+    final o = await phone.placeOrder([{'menu_item_id': dish.id, 'quantity': 2}]);
+    final orders = OrdersApi(admin);
+    final billing = BillingApi(admin);
+
+    await expectLater(billing.generate(visit.sessionId),
+        throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 409))); // not served yet
+    await orders.accept(o.id);
+    await orders.startCooking(o.id);
+    await orders.ready(o.id);
+    await orders.served(o.id);
+
+    final settings = await billing.settings();
+    expect(settings.currency, 'NPR');
+    var bill = await billing.generate(visit.sessionId);
+    expect(bill.subtotal, 80000);
+    bill = await billing.discount(bill.id, percent: '10', reason: 'Live test');
+    expect(bill.discount, 8000);
+    expect(bill.total, 72000 + bill.serviceCharge + bill.tax);
+
+    bill = await billing.pay(bill.id, PaymentMethod.card, 10000, reference: 'slip-1');
+    expect(bill.status, BillStatus.partiallyPaid);
+    bill = await billing.pay(bill.id, PaymentMethod.cash, bill.due);
+    expect(bill.status, BillStatus.paid);
+    expect(bill.due, 0);
+    expect(bill.payments.map((p) => p.method), [PaymentMethod.card, PaymentMethod.cash]);
+
+    await expectLater(phone.orders(), throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 401)));
+    table = (await tables.list()).firstWhere((t) => t.id == table.id);
+    expect(table.status, TableStatus.cleaning);
+    expect(table.hasOpenVisit, isFalse);
+    expect((await billing.list(from: DateTime.now(), to: DateTime.now())).map((b) => b.id), contains(bill.id));
   }, skip: skip);
 }

@@ -12,6 +12,7 @@ from app.modules.menu.router import router as menu_router
 from app.modules.orders.customer_router import router as customer_orders_router
 from app.modules.orders.router import router as orders_router
 from app.modules.realtime.router import router as realtime_router
+from app.modules.billing.router import router as billing_router
 from app.modules.tables.router import public_router as customer_router
 from app.modules.tables.router import router as tables_router
 from app.modules.users.router import router as users_router
@@ -44,6 +45,7 @@ api.include_router(customer_router)
 api.include_router(customer_orders_router)
 api.include_router(orders_router)
 api.include_router(realtime_router)
+api.include_router(billing_router)
 app.include_router(api)
 
 Path(settings.media_dir).mkdir(exist_ok=True)

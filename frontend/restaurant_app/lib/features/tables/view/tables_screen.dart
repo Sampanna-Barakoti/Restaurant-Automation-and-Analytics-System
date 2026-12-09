@@ -10,6 +10,8 @@ import '../../../shared/widgets/feedback.dart';
 import '../../../shared/widgets/state_views.dart';
 import '../../admin/data/users_api.dart';
 import '../../auth/bloc/auth_bloc.dart';
+import '../../billing/data/billing_api.dart';
+import '../../billing/view/bill_screen.dart';
 import '../bloc/tables_cubit.dart';
 import '../data/tables_api.dart';
 
@@ -167,6 +169,23 @@ class _TablesScreenState extends State<TablesScreen> {
                   leading: const Icon(Icons.group_add_outlined),
                   title: const Text('Seat guests (open visit)'),
                   onTap: () => act(() => cubit.openVisit(table.id), 'Table ${table.number} is now occupied'),
+                ),
+              if (table.hasOpenVisit)
+                ListTile(
+                  leading: const Icon(Icons.receipt_long),
+                  title: const Text('Bill'),
+                  subtitle: const Text('Create the bill and take payment'),
+                  onTap: () async {
+                    Navigator.pop(sheet);
+                    await Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => BillScreen(
+                        api: BillingApi(context.read<ApiClient>()),
+                        isAdmin: widget.canManage,
+                        sessionId: table.openSessionId,
+                      ),
+                    ));
+                    await cubit.load(); // paid bills free the table
+                  },
                 ),
               if (table.hasOpenVisit)
                 ListTile(

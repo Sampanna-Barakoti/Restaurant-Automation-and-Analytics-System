@@ -10,17 +10,27 @@ import '../../orders/data/order.dart';
 import '../data/customer_api.dart';
 
 class CustomerState extends Equatable {
-  const CustomerState({this.status = LoadStatus.loading, this.visit, this.orders = const [], this.error});
+  const CustomerState({
+    this.status = LoadStatus.loading,
+    this.visit,
+    this.orders = const [],
+    this.error,
+    this.ended = false,
+  });
 
   final LoadStatus status;
   final CustomerVisit? visit;
   final List<Order> orders;
   final String? error;
 
+  /// The bill was settled and the visit closed. The app waits for the guest to start a new one,
+  /// rather than silently re-opening the table.
+  final bool ended;
+
   int get activeOrders => orders.where((o) => !o.status.isClosed).length;
 
   @override
-  List<Object?> get props => [status, visit?.sessionId, orders, error];
+  List<Object?> get props => [status, visit?.sessionId, orders, error, ended];
 }
 
 /// The customer's table visit and its orders. Status changes arrive live over [live];
@@ -40,8 +50,14 @@ class CustomerCubit extends Cubit<CustomerState> {
   var _liveStarted = false;
 
   void _onEvent(Map<String, dynamic> e) {
+    if (state.ended) return;
     if (e['type'] == 'connected') {
       refresh();
+      return;
+    }
+    if (e['type'] == 'bill.updated') {
+      final bill = (e['bill'] as Map).cast<String, dynamic>();
+      if (bill['session_id'] == state.visit?.sessionId && bill['status'] == 'paid') _end();
       return;
     }
     if (e['order'] is! Map || state.visit == null) return;
@@ -66,6 +82,8 @@ class CustomerCubit extends Cubit<CustomerState> {
       if (!_liveStarted) {
         _liveStarted = true;
         live?.start(); // token is known now; reconnects fetch the current one
+      } else {
+        live?.restart(); // new visit, new token
       }
     } catch (e) {
       emit(CustomerState(status: LoadStatus.failure, error: ApiException.from(e).message));
@@ -78,9 +96,13 @@ class CustomerCubit extends Cubit<CustomerState> {
       emit(CustomerState(status: LoadStatus.ready, visit: state.visit, orders: await _api.orders()));
     } catch (e) {
       final err = ApiException.from(e);
-      // 401 = the visit ended (bill settled). Rejoin through the QR so a new visit can start.
-      if (err.statusCode == 401) await start();
+      if (err.statusCode == 401) _end(); // the visit ended (bill settled)
     }
+  }
+
+  void _end() {
+    _timer?.cancel();
+    emit(CustomerState(status: LoadStatus.ready, visit: state.visit, orders: state.orders, ended: true));
   }
 
   /// Throws [ApiException] (e.g. a dish just sold out) for the screen to report.

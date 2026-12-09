@@ -7,6 +7,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.modules.billing.models import Bill
 from app.modules.menu.models import MenuCategory, MenuItem
 from app.modules.orders.models import Order, OrderItem, OrderSource, OrderStatus, OrderStatusHistory
 from app.modules.orders.schemas import OrderLineIn, OrderLineOut, OrderOut
@@ -95,6 +96,11 @@ def create_order(
 ) -> Order:
     """Prices come from the database at order time; anything a client sends about price is ignored.
     Customer orders start PENDING (a waiter must accept); waiter orders go straight to the kitchen."""
+    paying = db.scalar(select(Bill.id).where(Bill.session_id == session_id, Bill.payments.any()))
+    if paying:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "This table's bill is being paid. Please ask a waiter to start a new order."
+        )
     items = _menu_for(db, lines)
     sold_out = [items[line.menu_item_id].name for line in lines if not items[line.menu_item_id].is_available]
     if sold_out:
