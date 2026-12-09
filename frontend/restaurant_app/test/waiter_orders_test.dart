@@ -34,6 +34,10 @@ class FakeOrdersApi implements OrdersApi {
   Future<Order> cancel(int id, String reason) async =>
       (calls..add('cancel $id $reason'), _set(id, OrderStatus.cancelled, reason: reason)).$2;
   @override
+  Future<Order> startCooking(int id) async => (calls..add('start $id'), _set(id, OrderStatus.preparing)).$2;
+  @override
+  Future<Order> ready(int id) async => (calls..add('ready $id'), _set(id, OrderStatus.ready)).$2;
+  @override
   Future<Order> served(int id) async => (calls..add('served $id'), _set(id, OrderStatus.served)).$2;
 
   @override

@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:restaurant_app/core/api/api_client.dart';
+import 'package:restaurant_app/core/api/live_updates.dart';
 import 'package:restaurant_app/features/admin/data/users_api.dart';
 import 'package:restaurant_app/features/auth/data/auth_repository.dart';
 import 'package:restaurant_app/features/customer/data/customer_api.dart';
@@ -228,5 +229,52 @@ void main() {
     expect(mine.source, 'waiter');
     expect(mine.subtotalPaisa, 90000);
     expect((await phone.orders()).map((x) => x.id), contains(mine.id)); // same table visit
+  }, skip: skip);
+
+  test('WebSocket: staff and the table phone get live order updates', () async {
+    final admin = ApiClient(tokens: MemoryTokenStorage(), baseUrl: _url);
+    await AuthRepository(admin).login(_email, _password);
+    final tag = DateTime.now().millisecondsSinceEpoch;
+    final table = await TablesApi(admin).create(number: 6000 + tag % 999, capacity: 2);
+    final menu = MenuApi(admin);
+    final cat = await menu.saveCategory(data: {'name': 'WS $tag'});
+    final dish = await menu.saveItem(
+        data: {'category_id': cat.id, 'name': 'WS Dish $tag', 'price': '100.00', 'is_vegetarian': true});
+
+    final phoneClient = ApiClient(tokens: MemoryTokenStorage(), baseUrl: _url);
+    final phone = CustomerApi(phoneClient);
+    await phone.startVisit(table.qrUrl.split('/#/t/').last);
+
+    final staffLive = LiveUpdates.staff(admin), phoneLive = LiveUpdates.customer(phoneClient, () async => phone.token);
+    final staffEvents = <Map<String, dynamic>>[], phoneEvents = <Map<String, dynamic>>[];
+    staffLive.events.listen(staffEvents.add);
+    phoneLive.events.listen(phoneEvents.add);
+    staffLive.start();
+    phoneLive.start();
+    Future<void> until(bool Function() ok) async {
+      for (var i = 0; i < 50 && !ok(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      expect(ok(), isTrue);
+    }
+
+    await until(() => staffEvents.isNotEmpty && phoneEvents.isNotEmpty); // both 'connected'
+
+    final o = await phone.placeOrder([{'menu_item_id': dish.id, 'quantity': 1}]);
+    final orders = OrdersApi(admin);
+    await orders.accept(o.id);
+    await orders.startCooking(o.id);
+    await orders.ready(o.id);
+
+    List<String> statuses(List<Map<String, dynamic>> evs) => [
+          for (final e in evs)
+            if (e['order'] is Map && (e['order'] as Map)['id'] == o.id) (e['order'] as Map)['status'] as String,
+        ];
+    await until(() => statuses(phoneEvents).length == 4 && statuses(staffEvents).length == 4);
+    expect(statuses(phoneEvents), ['pending', 'accepted', 'preparing', 'ready']);
+    expect(staffEvents.firstWhere((e) => e['type'] == 'order.created')['order']['id'], o.id);
+
+    await staffLive.close();
+    await phoneLive.close();
   }, skip: skip);
 }

@@ -56,7 +56,10 @@ class OrdersScreen extends StatelessWidget {
         icon: const Icon(Icons.add),
         label: const Text('New order'),
       ),
-      body: BlocBuilder<OrdersCubit, OrdersState>(
+      body: BlocConsumer<OrdersCubit, OrdersState>(
+        listenWhen: (a, b) => b.notice != null && a.notice != b.notice,
+        listener: (context, state) =>
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(state.notice!))),
         builder: (context, state) {
           final cubit = context.read<OrdersCubit>();
           if (state.status == LoadStatus.loading) return const LoadingView();

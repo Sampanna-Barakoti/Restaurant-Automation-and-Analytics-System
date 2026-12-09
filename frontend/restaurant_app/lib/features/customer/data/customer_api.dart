@@ -16,6 +16,9 @@ class CustomerApi {
   final ApiClient _api;
   String? _token;
 
+  /// The visit token, once [startVisit] succeeded (used for live updates).
+  String? get token => _token;
+
   Options get _auth => Options(extra: {'auth': false}, headers: {'Authorization': 'Bearer $_token'});
 
   Future<T> _call<T>(Future<T> Function() f) async {

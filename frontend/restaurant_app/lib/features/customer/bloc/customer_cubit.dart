@@ -4,6 +4,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/api/api_client.dart';
+import '../../../core/api/live_updates.dart';
 import '../../../shared/models/load_status.dart';
 import '../../orders/data/order.dart';
 import '../data/customer_api.dart';
@@ -22,16 +23,38 @@ class CustomerState extends Equatable {
   List<Object?> get props => [status, visit?.sessionId, orders, error];
 }
 
-/// The customer's table visit and its orders. Polls order status every [pollEvery]
-/// (live WebSocket updates replace polling in phase 4.7).
+/// The customer's table visit and its orders. Status changes arrive live over [live];
+/// a slow poll every [pollEvery] is the safety net.
 class CustomerCubit extends Cubit<CustomerState> {
-  CustomerCubit(this._api, this.qrToken, {this.pollEvery = const Duration(seconds: 10)})
-      : super(const CustomerState());
+  CustomerCubit(this._api, this.qrToken, {this.live, this.pollEvery = const Duration(seconds: 30)})
+      : super(const CustomerState()) {
+    _liveSub = live?.events.listen(_onEvent);
+  }
 
   final CustomerApi _api;
   final String qrToken;
+  final LiveUpdates? live;
   final Duration pollEvery;
   Timer? _timer;
+  StreamSubscription<Map<String, dynamic>>? _liveSub;
+  var _liveStarted = false;
+
+  void _onEvent(Map<String, dynamic> e) {
+    if (e['type'] == 'connected') {
+      refresh();
+      return;
+    }
+    if (e['order'] is! Map || state.visit == null) return;
+    final o = Order.fromJson((e['order'] as Map).cast<String, dynamic>());
+    if (o.sessionId != state.visit!.sessionId) return;
+    final known = state.orders.where((x) => x.id == o.id).firstOrNull;
+    if (known != null && known.updatedAt.isAfter(o.updatedAt)) return;
+    emit(CustomerState(
+      status: LoadStatus.ready,
+      visit: state.visit,
+      orders: known == null ? [o, ...state.orders] : [for (final x in state.orders) x.id == o.id ? o : x],
+    ));
+  }
 
   Future<void> start() async {
     emit(const CustomerState());
@@ -40,6 +63,10 @@ class CustomerCubit extends Cubit<CustomerState> {
       emit(CustomerState(status: LoadStatus.ready, visit: visit, orders: await _api.orders()));
       _timer?.cancel();
       _timer = Timer.periodic(pollEvery, (_) => refresh());
+      if (!_liveStarted) {
+        _liveStarted = true;
+        live?.start(); // token is known now; reconnects fetch the current one
+      }
     } catch (e) {
       emit(CustomerState(status: LoadStatus.failure, error: ApiException.from(e).message));
     }
@@ -75,6 +102,8 @@ class CustomerCubit extends Cubit<CustomerState> {
   @override
   Future<void> close() {
     _timer?.cancel();
+    _liveSub?.cancel();
+    live?.close();
     return super.close();
   }
 }

@@ -14,6 +14,7 @@ import '../../features/inventory/bloc/ingredients_cubit.dart';
 import '../../features/inventory/data/inventory_api.dart';
 import '../../features/inventory/view/ingredients_screen.dart';
 import '../../features/kitchen/view/availability_screen.dart';
+import '../../features/kitchen/view/kitchen_screen.dart';
 import '../../features/menu/bloc/menu_cubit.dart';
 import '../../features/menu/data/menu_api.dart';
 import '../../features/menu/view/menu_admin_screen.dart';
@@ -27,6 +28,7 @@ import '../../shared/models/user.dart';
 import '../../shared/widgets/role_shell.dart';
 import '../../shared/widgets/state_views.dart';
 import '../api/api_client.dart';
+import '../api/live_updates.dart';
 
 /// Admin sections, in navigation order. Add a section here as each admin module is built.
 const _adminSections = [
@@ -40,6 +42,17 @@ const _waiterSections = [
   (path: '/waiter/orders', dest: ShellDestination('Orders', Icons.receipt_long)),
   (path: '/waiter/tables', dest: ShellDestination('Tables', Icons.table_restaurant_outlined)),
 ];
+
+const _kitchenSections = [
+  (path: '/kitchen/orders', dest: ShellDestination('Orders', Icons.soup_kitchen_outlined)),
+  (path: '/kitchen/menu', dest: ShellDestination('Menu availability', Icons.no_meals_outlined)),
+];
+
+/// Active orders with live server push (waiter board and kitchen display).
+OrdersCubit _liveOrders(BuildContext c) {
+  final api = c.read<ApiClient>();
+  return OrdersCubit(OrdersApi(api), live: LiveUpdates.staff(api))..load();
+}
 
 Widget _tablesBoard(BuildContext context, {required bool canManage}) => BlocProvider(
       create: (c) => TablesCubit(TablesApi(c.read<ApiClient>()))..load(),
@@ -117,7 +130,7 @@ GoRouter buildRouter(AuthBloc auth) {
           GoRoute(
             path: '/waiter/orders',
             builder: (c, _) => BlocProvider(
-              create: (c) => OrdersCubit(OrdersApi(c.read<ApiClient>()))..load(),
+              create: _liveOrders,
               child: OrdersScreen(tablesApi: TablesApi(c.read<ApiClient>())),
             ),
           ),
@@ -125,16 +138,32 @@ GoRouter buildRouter(AuthBloc auth) {
         ],
       ),
 
-      // Kitchen (the order queue joins this in Phase 4.7)
-      GoRoute(
-        path: '/kitchen',
-        builder: (c, _) => RoleShell(
-          title: 'Menu availability',
-          body: BlocProvider(
-            create: (c) => MenuCubit(MenuApi(c.read<ApiClient>()))..load(),
-            child: const AvailabilityScreen(),
+      // Kitchen
+      GoRoute(path: '/kitchen', redirect: (_, _) => _kitchenSections.first.path),
+      ShellRoute(
+        builder: (context, state, child) {
+          final index = _kitchenSections.indexWhere((s) => state.matchedLocation.startsWith(s.path));
+          return RoleShell(
+            title: UserRole.kitchen.label,
+            destinations: [for (final s in _kitchenSections) s.dest],
+            selectedIndex: index < 0 ? 0 : index,
+            onDestinationSelected: (i) => context.go(_kitchenSections[i].path),
+            body: child,
+          );
+        },
+        routes: [
+          GoRoute(
+            path: '/kitchen/orders',
+            builder: (c, _) => BlocProvider(create: _liveOrders, child: const KitchenScreen()),
           ),
-        ),
+          GoRoute(
+            path: '/kitchen/menu',
+            builder: (c, _) => BlocProvider(
+              create: (c) => MenuCubit(MenuApi(c.read<ApiClient>()))..load(),
+              child: const AvailabilityScreen(),
+            ),
+          ),
+        ],
       ),
     ],
   );

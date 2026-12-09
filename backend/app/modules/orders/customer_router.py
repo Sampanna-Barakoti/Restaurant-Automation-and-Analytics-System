@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from app.core.deps import DB, CustomerSession
 from app.modules.orders.models import Order, OrderSource, OrderStatus
 from app.modules.orders.schemas import CancelIn, OrderCreate, OrderOut
-from app.modules.orders.service import create_order, orders_out, transition
+from app.modules.orders.service import create_order, orders_out, publish, transition
 from app.modules.users.models import RoleName
 
 router = APIRouter(prefix="/customer/orders", tags=["customer"])
@@ -34,7 +34,9 @@ def place_order(body: OrderCreate, db: DB, session: CustomerSession):
         db, session.id, body.items, note=body.special_instructions, source=OrderSource.CUSTOMER, placed_by_id=None
     )
     db.commit()
-    return orders_out(db, [order])[0]
+    out = orders_out(db, [order])[0]
+    publish(out, created=True)
+    return out
 
 
 @router.post("/{order_id}/cancel", response_model=OrderOut)
@@ -49,4 +51,6 @@ def cancel_my_order(order_id: int, db: DB, session: CustomerSession, body: Cance
     reason = (body.reason if body else None) or "Cancelled by customer"
     transition(db, order, OrderStatus.CANCELLED, role=RoleName.CUSTOMER, actor_id=None, note=reason)
     db.commit()
-    return orders_out(db, [order])[0]
+    out = orders_out(db, [order])[0]
+    publish(out)
+    return out

@@ -1,6 +1,6 @@
 # Restaurant Automation & Analytics System — Architecture and Development Plan
 
-Status: **Phase 4 in progress (4.1–4.6 done).**
+Status: **Phase 4 in progress (4.1–4.7 done).**
 
 ---
 
@@ -233,7 +233,7 @@ Role key: **C** customer session · **W** waiter · **K** kitchen · **A** admin
 | Orders (staff) | `POST /orders` (waiter orders for a table: opens the visit if needed, starts ACCEPTED) | W, A |
 | | `GET /orders?status=&table_id=` (default: all active, oldest first), `GET /orders/{id}` | W, K, A |
 | | `POST /orders/{id}/accept`, `/reject` (reason required), `PUT /orders/{id}/items` (before cooking; kept dishes keep their price, change logged in history) | W, A |
-| | `POST /orders/{id}/start`, `/ready` | K |
+| | `POST /orders/{id}/start` (stock deduction and the short-stock 409 are added in 4.9), `/ready` | K, A |
 | | `POST /orders/{id}/served` | W, K |
 | | `POST /orders/{id}/cancel` (reason required; after cooking: A only) | W, A |
 | Billing | `POST /sessions/{id}/bill`, `GET /bills/{id}`, `GET /bills?from=&to=` | C (view own), W, A |
@@ -243,9 +243,9 @@ Role key: **C** customer session · **W** waiter · **K** kitchen · **A** admin
 | ML | `POST /ml/train/{sales_forecast,ingredient_forecast,basket,segmentation}`, `GET /ml/runs` | A |
 | | `GET /ml/forecast/sales`, `GET /ml/forecast/ingredients`, `GET /ml/basket/rules` | A |
 | | `GET /ml/recommendations?items=1,4` ("goes well with" in the cart) | C, W |
-| Realtime | `WS /ws?token=…`: staff receive role channels; customers receive their session channel | all |
+| Realtime | `WS /ws?token=…`: every staff role receives all order events; a customer visit token receives only that visit's orders. Bad, expired or revoked tokens are refused (close code 1008), and the server closes the socket when the token expires so the client reconnects with a fresh one | all |
 
-WebSocket events: `order.created`, `order.updated`, `table.updated`, `bill.updated`, `stock.low`.
+WebSocket events: `order.created`, `order.updated` (since 4.7; payload = the order as returned by the REST API); `table.updated`, `bill.updated`, `stock.low` are planned with their modules. Clients re-sync over REST after every reconnect and keep a 30 s poll as a fallback.
 
 Interactive API docs are generated automatically at `/docs`. A Postman collection will go in `tests/`.
 
@@ -344,7 +344,7 @@ Dependencies between modules: auth → users/tables → menu → ingredients/rec
   - [x] 4.4 ingredients, units and recipes: backend ingredient CRUD (fixed base unit, stock only through the ledger), low-stock flag, unit conversion service, recipe GET/PUT with cost and margin estimates; API decimals always fixed-format (`app/core/types.py`); Flutter admin Ingredients section and full-screen recipe editor (unit choices filtered by dimension, live cost and margin)
   - [x] 4.5 customer ordering: order state machine service (every transition audited in `order_status_history`), customer order endpoints; Flutter Web customer app at `/#/t/<qr_token>` (no login): menu with search, veg and category filters, cart with per-dish notes, confirmation dialog, My orders with progress steps and cancel-while-pending; status refreshes every 10 s until WebSockets arrive in 4.7
   - [x] 4.6 waiter order management: staff order endpoints (accept, reject, edit before cooking, cancel, served, order for a table) with row locks so two waiters can't both act; Flutter waiter area with Orders and Tables tabs, order board (needs confirmation / in progress), reason dialogs, order editor reusing the customer menu and cart; board refreshes every 10 s
-  - [ ] 4.7 kitchen display and WebSockets
+  - [x] 4.7 kitchen display and WebSockets: kitchen start/ready endpoints, in-process WebSocket hub (`app/modules/realtime`) pushing order events to staff and to the table's customer; Flutter `LiveUpdates` client (reconnect with backoff, fresh token, re-sync), live waiter board with "new order" / "order ready" alerts, kitchen display (New → Cooking → Ready columns), live customer order tracking
   - [ ] 4.8 billing · 4.9 inventory ledger · 4.10 waste
 - [ ] Phase 5: analytics
 - [ ] Phase 6: market basket analysis · forecasting · ingredient demand · segmentation · recommendations

@@ -65,7 +65,10 @@ def db():
 
 @pytest.fixture
 def client(db):
-    app.dependency_overrides[get_db] = lambda: db
+    def _db():  # a generator, like the real get_db
+        yield db
+
+    app.dependency_overrides[get_db] = _db
     yield TestClient(app)
     app.dependency_overrides.clear()
 

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.modules.menu.models import MenuCategory, MenuItem
 from app.modules.orders.models import Order, OrderItem, OrderSource, OrderStatus, OrderStatusHistory
 from app.modules.orders.schemas import OrderLineIn, OrderLineOut, OrderOut
+from app.modules.realtime.hub import hub, session_channel, staff_channel
 from app.modules.tables.models import DiningSession, RestaurantTable
 from app.modules.users.models import RoleName
 
@@ -162,6 +163,14 @@ def replace_items(db: Session, order: Order, lines: list[OrderLineIn], *, actor_
         order_id=order.id, from_status=order.status, to_status=order.status, changed_by_id=actor_id,
         note=f"Items changed: {before} -> {after}"[:1000],
     ))
+
+
+def publish(out: OrderOut, *, created: bool = False) -> None:
+    """Push an order change to all staff and to that table visit's customers. Call after commit."""
+    hub.publish(
+        {staff_channel(), session_channel(out.session_id)},
+        {"type": "order.created" if created else "order.updated", "order": out.model_dump(mode="json")},
+    )
 
 
 def orders_out(db: Session, orders: list[Order]) -> list[OrderOut]:

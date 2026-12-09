@@ -33,6 +33,8 @@ class OrdersApi {
   Future<Order> reject(int id, String reason) => _post('/orders/$id/reject', {'reason': reason});
   Future<Order> cancel(int id, String reason) => _post('/orders/$id/cancel', {'reason': reason});
   Future<Order> served(int id) => _post('/orders/$id/served');
+  Future<Order> startCooking(int id) => _post('/orders/$id/start');
+  Future<Order> ready(int id) => _post('/orders/$id/ready');
 
   Future<Order> editItems(int id, List<Map<String, dynamic>> lines) => _call(() async {
         final res = await _api.dio.put<Map<String, dynamic>>('/orders/$id/items', data: {'items': lines});

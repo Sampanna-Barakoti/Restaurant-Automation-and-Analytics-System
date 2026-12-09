@@ -47,6 +47,9 @@ class FakeCustomerApi implements CustomerApi {
   bool badQr = false;
 
   @override
+  String? get token => 't';
+
+  @override
   Future<CustomerVisit> startVisit(String qrToken) async {
     if (badQr) throw ApiException('This table QR code is not valid.', statusCode: 404);
     return const CustomerVisit(token: 't', sessionId: 1, tableNumber: 4);

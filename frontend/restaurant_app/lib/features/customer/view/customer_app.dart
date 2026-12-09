@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/api/api_client.dart';
+import '../../../core/api/live_updates.dart';
 import '../../../shared/models/load_status.dart';
 import '../../../shared/widgets/state_views.dart';
 import '../../menu/bloc/menu_cubit.dart';
@@ -15,18 +16,24 @@ import 'customer_orders_page.dart';
 
 /// Entry point for the table QR link (`/t/<qr_token>`). No login: the QR token identifies the table.
 class CustomerApp extends StatelessWidget {
-  const CustomerApp({super.key, required this.qrToken, this.customerApi, this.menuApi});
+  const CustomerApp({super.key, required this.qrToken, this.customerApi, this.menuApi, this.live});
 
   final String qrToken;
   final CustomerApi? customerApi; // injectable for tests
   final MenuApi? menuApi;
+  final LiveUpdates? live;
 
   @override
   Widget build(BuildContext context) {
     final api = context.read<ApiClient>();
     return MultiBlocProvider(
       providers: [
-        BlocProvider(create: (_) => CustomerCubit(customerApi ?? CustomerApi(api), qrToken)..start()),
+        BlocProvider(create: (_) {
+          final customer = customerApi ?? CustomerApi(api);
+          // No socket in tests unless one is injected.
+          final updates = live ?? (customerApi == null ? LiveUpdates.customer(api, () async => customer.token) : null);
+          return CustomerCubit(customer, qrToken, live: updates)..start();
+        }),
         BlocProvider(create: (_) => MenuCubit(menuApi ?? MenuApi(api))..load()),
         BlocProvider(create: (_) => CartCubit()),
       ],
