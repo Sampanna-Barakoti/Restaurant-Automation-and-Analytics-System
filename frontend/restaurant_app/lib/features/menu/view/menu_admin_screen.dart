@@ -8,6 +8,7 @@ import '../../../shared/models/load_status.dart';
 import '../../../shared/widgets/feedback.dart';
 import '../../../shared/widgets/menu_widgets.dart';
 import '../../../shared/widgets/state_views.dart';
+import '../../inventory/view/recipe_editor.dart';
 import '../bloc/menu_cubit.dart';
 import '../data/menu_api.dart';
 
@@ -469,6 +470,14 @@ class _ItemFormState extends State<_ItemForm> {
         ),
       ),
       actions: [
+        if (widget.item != null)
+          TextButton.icon(
+            onPressed: _saving
+                ? null
+                : () => openRecipeEditor(context, menuItemId: widget.item!.id, dishName: widget.item!.name),
+            icon: const Icon(Icons.receipt_long_outlined),
+            label: const Text('Recipe'),
+          ),
         TextButton(onPressed: _saving ? null : () => Navigator.pop(context), child: const Text('Cancel')),
         FilledButton(onPressed: _saving ? null : _save, child: Text(_saving ? 'Saving…' : 'Save')),
       ],

@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:restaurant_app/core/api/api_client.dart';
 import 'package:restaurant_app/features/admin/data/users_api.dart';
 import 'package:restaurant_app/features/auth/data/auth_repository.dart';
+import 'package:restaurant_app/features/inventory/data/inventory_api.dart';
 import 'package:restaurant_app/features/menu/data/menu_api.dart';
 import 'package:restaurant_app/features/tables/data/tables_api.dart';
 import 'package:restaurant_app/shared/models/user.dart';
@@ -112,5 +113,34 @@ void main() {
     expect(item.isAvailable, isFalse);
     final public = await menu.items();
     expect(public.firstWhere((i) => i.id == item.id).isAvailable, isFalse);
+  }, skip: skip);
+
+  test('inventory API: ingredients and recipes with unit conversion', () async {
+    final api = ApiClient(tokens: MemoryTokenStorage(), baseUrl: _url);
+    await AuthRepository(api).login(_email, _password);
+    final inv = InventoryApi(api), menu = MenuApi(api);
+    final tag = DateTime.now().millisecondsSinceEpoch;
+
+    expect((await inv.units()).map((u) => u.code), containsAll(['g', 'kg', 'pcs']));
+    final cheese = await inv.saveIngredient(data: {'name': 'Cheese $tag', 'base_unit': 'g', 'min_stock_level': '100'});
+    expect(cheese.minStockLevel, '100.000');
+    expect(cheese.isLowStock, isTrue);
+    final bun = await inv.saveIngredient(data: {'name': 'Bun $tag', 'base_unit': 'pcs'});
+
+    final cat = await menu.saveCategory(data: {'name': 'Recipes $tag'});
+    final dish = await menu.saveItem(data: {'category_id': cat.id, 'name': 'Burger $tag', 'price': '400', 'is_vegetarian': false});
+
+    final recipe = await inv.saveRecipe(dish.id, [
+      {'ingredient_id': bun.id, 'quantity': '1', 'unit_code': 'pcs'},
+      {'ingredient_id': cheese.id, 'quantity': '0.02', 'unit_code': 'kg'},
+    ]);
+    final cheeseLine = recipe.lines.firstWhere((l) => l.ingredientId == cheese.id);
+    expect(cheeseLine.baseQuantity, '20.000');
+    expect(recipe.pricePaisa, 40000);
+    expect(recipe.estimatedCostPaisa, isNull); // no purchases recorded yet
+
+    await expectLater(inv.saveRecipe(dish.id, [{'ingredient_id': bun.id, 'quantity': '5', 'unit_code': 'g'}]),
+        throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 400)));
+    expect((await inv.recipe(dish.id)).lines.length, 2); // failed save changed nothing
   }, skip: skip);
 }

@@ -2,6 +2,8 @@ from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core.types import MoneyOut
+
 
 class CategoryOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -33,7 +35,7 @@ class MenuItemOut(BaseModel):
     category_id: int
     name: str
     description: str | None
-    price: Decimal
+    price: MoneyOut
     is_vegetarian: bool
     is_available: bool
     is_active: bool

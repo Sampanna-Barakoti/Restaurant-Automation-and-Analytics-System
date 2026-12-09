@@ -1,6 +1,6 @@
 # Restaurant Automation & Analytics System — Architecture and Development Plan
 
-Status: **Phase 4 in progress (4.1–4.3 done).**
+Status: **Phase 4 in progress (4.1–4.4 done).**
 
 ---
 
@@ -223,8 +223,8 @@ Role key: **C** customer session · **W** waiter · **K** kitchen · **A** admin
 | Menu | `GET /menu/categories`, `GET /menu/items?q=&category_id=&veg=&available_only=` (`include_inactive=true` needs an admin token) | P |
 | | `POST /menu/categories`, `PATCH /menu/categories/{id}`, `POST /menu/items`, `PATCH /menu/items/{id}`, `POST /menu/items/{id}/image` (JPEG/PNG/WebP checked by content, 2 MB max) | A |
 | | `PATCH /menu/items/{id}/availability` (sold out / available) | K, A |
-| Recipes | `GET /menu/items/{id}/recipe` (with cost), `PUT /menu/items/{id}/recipe` | A (K read-only) |
-| Ingredients | `GET/POST/PATCH /inventory/ingredients`, `GET /inventory/ingredients/low-stock`, `GET /units` | A |
+| Recipes | `GET /menu/items/{id}/recipe` (base-unit quantities, estimated cost and gross margin from the latest batch prices; null cost when any price is missing), `PUT /menu/items/{id}/recipe` (replaces the whole recipe, rejects mixed dimensions) | A (K read-only) |
+| Ingredients | `GET /inventory/ingredients?include_inactive=&low_stock_only=` (A, K), `POST /inventory/ingredients`, `PATCH /inventory/ingredients/{id}` (base unit and stock are not editable) (A); `GET /units` (any staff) | A, K |
 | Stock | `GET /inventory/batches?expiring_within=`, `GET /inventory/movements?type=&ingredient=&from=&to=`, `POST /inventory/adjustments` | A |
 | Suppliers | `GET/POST/PATCH /suppliers` | A |
 | Purchases | `GET/POST/PATCH /purchase-orders`, `POST /purchase-orders/{id}/receive` | A |
@@ -340,7 +340,7 @@ Dependencies between modules: auth → users/tables → menu → ingredients/rec
   - [x] 4.1 user management: admin Staff screen (list, role filter, create, edit, reset password, deactivate; only changed fields are sent)
   - [x] 4.2 tables and QR codes: backend tables module (CRUD, waiter assignment, manual status rules, open and close visits, QR regeneration, public QR session endpoint, customer token scoped to one visit); Flutter table board (admin manages, waiter operates), QR dialog (`qr_flutter`), admin shell with Tables and Staff sections
   - [x] 4.3 menu and categories: backend CRUD, public filtered menu, image upload, kitchen/admin availability toggle; Flutter admin Menu section (filters, dish grid, category and dish dialogs, photo upload via `image_picker`), kitchen Menu availability screen, shared `Money` (exact paisa), `VegBadge`, `MenuImage`
-  - [ ] 4.4 ingredients, units and recipes
+  - [x] 4.4 ingredients, units and recipes: backend ingredient CRUD (fixed base unit, stock only through the ledger), low-stock flag, unit conversion service, recipe GET/PUT with cost and margin estimates; API decimals always fixed-format (`app/core/types.py`); Flutter admin Ingredients section and full-screen recipe editor (unit choices filtered by dimension, live cost and margin)
   - [ ] 4.5 customer ordering (QR landing screen, menu, cart, order, tracking)
   - [ ] 4.6 waiter order management · 4.7 kitchen display and WebSockets
   - [ ] 4.8 billing · 4.9 inventory ledger · 4.10 waste

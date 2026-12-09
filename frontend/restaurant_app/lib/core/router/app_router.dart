@@ -9,6 +9,9 @@ import '../../features/admin/data/users_api.dart';
 import '../../features/admin/view/staff_screen.dart';
 import '../../features/auth/bloc/auth_bloc.dart';
 import '../../features/auth/view/login_screen.dart';
+import '../../features/inventory/bloc/ingredients_cubit.dart';
+import '../../features/inventory/data/inventory_api.dart';
+import '../../features/inventory/view/ingredients_screen.dart';
 import '../../features/kitchen/view/availability_screen.dart';
 import '../../features/menu/bloc/menu_cubit.dart';
 import '../../features/menu/data/menu_api.dart';
@@ -25,6 +28,7 @@ import '../api/api_client.dart';
 const _adminSections = [
   (path: '/admin/tables', dest: ShellDestination('Tables', Icons.table_restaurant_outlined)),
   (path: '/admin/menu', dest: ShellDestination('Menu', Icons.restaurant_menu)),
+  (path: '/admin/ingredients', dest: ShellDestination('Ingredients', Icons.kitchen_outlined)),
   (path: '/admin/staff', dest: ShellDestination('Staff', Icons.people_outline)),
 ];
 
@@ -65,6 +69,13 @@ GoRouter buildRouter(AuthBloc auth) {
             builder: (c, _) => BlocProvider(
               create: (c) => MenuCubit(MenuApi(c.read<ApiClient>()), includeInactive: true)..load(),
               child: const MenuAdminScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/ingredients',
+            builder: (c, _) => BlocProvider(
+              create: (c) => IngredientsCubit(InventoryApi(c.read<ApiClient>()))..load(),
+              child: const IngredientsScreen(),
             ),
           ),
           GoRoute(
