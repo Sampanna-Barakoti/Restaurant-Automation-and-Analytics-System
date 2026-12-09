@@ -1,6 +1,6 @@
 # Restaurant Automation & Analytics System — Architecture and Development Plan
 
-Status: **Phase 4 complete (4.1–4.10).** Next: Phase 5, analytics.
+Status: **Phase 4 complete (4.1–4.10); 5.1 analytics API done.** Next: 5.2, Flutter analytics dashboard.
 
 ---
 
@@ -254,7 +254,7 @@ Interactive API docs are generated automatically at `/docs`. A Postman collectio
 
 ## 8. Analytics and ML approach
 
-- **Analytics** are SQL aggregations over orders, order items, stock movements and waste records, using **completed (paid) orders only**.
+- **Analytics** are SQL aggregations over orders, order items, stock movements and waste records, using **completed (paid) orders only**. An order belongs to the local day it was placed; days split at midnight in `RESTAURANT_TZ` (default `Asia/Kathmandu`). Revenue is line totals before discount, service charge and VAT; discounts, refunds and waste are reported as separate period totals. Endpoints (admin): `/analytics/summary`, `/trend?granularity=day|week|month`, `/items`, `/categories`, `/ingredients`, all with `from`, `to`, `category`, `item`.
 - **Bill maths** (rounded half-up to the paisa at each step): base = subtotal − discount; service charge = base × service %; VAT = (base + service charge) × VAT %; total = base + service charge + VAT. Only served orders are billed. New orders are refused while a bill is part-paid.
 - **Gross profit** = revenue − ingredient cost (the actual FEFO batch cost). **Net profit is not reported**, because operating expenses are not recorded.
 - **Market basket analysis** uses mlxtend Apriori on completed orders, one basket per order. It returns support, confidence and lift. Below a minimum number of multi-item orders (default 100), the API returns `insufficient_data` instead of rules.
@@ -351,6 +351,8 @@ Dependencies between modules: auth → users/tables → menu → ingredients/rec
   - [x] 4.9 inventory ledger: `app/modules/inventory/ledger.py` is the only code that moves stock; FEFO deduction at Start cooking (idempotent via `stock_deducted_at`, row locks, 409 on shortage), cancel-after-cooking reclassified as waste with a `waste_records` row, ordering-time availability check, suppliers, purchase orders (draft → ordered → received), adjustments, alerts, `stock.low` push; tests assert `current_stock == SUM(movements) == SUM(batch remaining)`; Flutter admin Inventory (Stock with alerts, ingredient batches and ledger, adjust stock; Purchases; Suppliers)
   - [x] 4.10 waste: waste recording through the ledger (FEFO or a chosen batch, costed at batch prices), dish waste expands the recipe, list and summary; Flutter Waste tab under Inventory (with cost summary), kitchen Waste section, one-tap write-off of expired batches
 - [ ] Phase 5: analytics
+  - [x] 5.1 analytics API: summary (revenue, ingredient cost, gross profit, margin, veg/non-veg, discounts, refunds, waste), trend with empty periods filled, dish ranking with profit, categories, ingredient usage and waste; restaurant time zone for all date filters
+  - [ ] 5.2 Flutter analytics dashboard (fl_chart)
 - [ ] Phase 6: market basket analysis · forecasting · ingredient demand · segmentation · recommendations
 - [ ] Phase 7: integration and testing
 - [ ] Phase 8: finalization, Docker, documentation, report

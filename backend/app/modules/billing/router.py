@@ -1,6 +1,6 @@
 """Settings, bills, discounts (admin only), payments and refunds (admin only)."""
 
-from datetime import date, datetime, time, timedelta
+from datetime import date
 from decimal import Decimal
 from typing import Annotated
 
@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core import clock
 from app.core.deps import DB, AdminUser, CurrentUser, CustomerSession, StaffUser
 from app.modules.billing import service as svc
 from app.modules.billing.models import Bill, BillStatus, Payment, PaymentKind
@@ -110,8 +111,7 @@ def list_bills(
     db: DB, _: AdminUser, from_: Annotated[date | None, Query(alias="from")] = None, to: date | None = None
 ):
     """Bills generated between two dates (inclusive), newest first. Default: today."""
-    start = datetime.combine(from_ or date.today(), time.min).astimezone()
-    end = datetime.combine((to or from_ or date.today()) + timedelta(days=1), time.min).astimezone()
+    start, end = clock.day_range(from_, to)
     bills = db.scalars(
         select(Bill).where(Bill.generated_at >= start, Bill.generated_at < end).order_by(Bill.generated_at.desc())
     )

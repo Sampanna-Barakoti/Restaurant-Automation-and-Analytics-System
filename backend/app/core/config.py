@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     customer_app_url: str = "http://localhost:5000"
 
     media_dir: str = "media"
+    # Day boundaries for reports and date filters (an IANA zone name).
+    restaurant_tz: str = "Asia/Kathmandu"
     log_level: str = "INFO"
 
     @property

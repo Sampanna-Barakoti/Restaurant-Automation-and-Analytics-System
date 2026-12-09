@@ -1,6 +1,6 @@
 """Waste recording and reports. Recording takes the stock out through the ledger (WASTE movements)."""
 
-from datetime import date, datetime, time, timedelta
+from datetime import date
 from decimal import Decimal
 from typing import Annotated
 
@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import case, func, literal, select
 from sqlalchemy.orm import Session
 
+from app.core import clock
 from app.core.deps import DB, KitchenOrAdmin
 from app.modules.inventory import ledger
 from app.modules.inventory.models import Ingredient, MovementType, StockBatch
@@ -21,11 +22,7 @@ router = APIRouter(prefix="/waste", tags=["waste"])
 CENT = Decimal("0.01")
 
 
-def _range(from_: date | None, to: date | None) -> tuple[datetime, datetime]:
-    """Inclusive local dates -> [start, end). Default: today."""
-    start = from_ or date.today()
-    end = (to or from_ or date.today()) + timedelta(days=1)
-    return datetime.combine(start, time.min).astimezone(), datetime.combine(end, time.min).astimezone()
+_range = clock.day_range
 
 
 def _out(db: Session, records: list[WasteRecord]) -> list[WasteOut]:

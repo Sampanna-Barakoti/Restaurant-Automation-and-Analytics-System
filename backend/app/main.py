@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.core.config import settings
+from app.modules.analytics.router import router as analytics_router
 from app.modules.auth.router import router as auth_router
 from app.modules.inventory.router import router as inventory_router
 from app.modules.menu.router import router as menu_router
@@ -52,6 +53,7 @@ api.include_router(billing_router)
 api.include_router(stock_router)
 api.include_router(purchasing_router)
 api.include_router(waste_router)
+api.include_router(analytics_router)
 app.include_router(api)
 
 Path(settings.media_dir).mkdir(exist_ok=True)

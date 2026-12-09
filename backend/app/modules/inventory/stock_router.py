@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
+from app.core import clock
 from app.core.deps import DB, AdminUser, KitchenOrAdmin
 from app.core.types import QtyOut, UnitCostOut
 from app.modules.inventory import ledger
@@ -160,7 +161,7 @@ def alerts(db: DB, _: KitchenOrAdmin, expiring_within_days: int = Query(default=
         Ingredient.is_active, Ingredient.min_stock_level > 0, Ingredient.current_stock <= Ingredient.min_stock_level
     ).order_by(Ingredient.name))
     expiring = db.scalars(select(StockBatch).where(
-        StockBatch.remaining_qty > 0, StockBatch.expiry_date <= date.today() + timedelta(days=expiring_within_days)
+        StockBatch.remaining_qty > 0, StockBatch.expiry_date <= clock.today() + timedelta(days=expiring_within_days)
     ).order_by(StockBatch.expiry_date))
     return AlertsOut(low_stock=[LowStockOut.model_validate(i, from_attributes=True) for i in low],
                      expiring=_batches_out(db, list(expiring)))
