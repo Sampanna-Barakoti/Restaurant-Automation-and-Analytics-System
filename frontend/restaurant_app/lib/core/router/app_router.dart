@@ -9,18 +9,22 @@ import '../../features/admin/data/users_api.dart';
 import '../../features/admin/view/staff_screen.dart';
 import '../../features/auth/bloc/auth_bloc.dart';
 import '../../features/auth/view/login_screen.dart';
+import '../../features/kitchen/view/availability_screen.dart';
+import '../../features/menu/bloc/menu_cubit.dart';
+import '../../features/menu/data/menu_api.dart';
+import '../../features/menu/view/menu_admin_screen.dart';
 import '../../features/tables/bloc/tables_cubit.dart';
 import '../../features/tables/data/tables_api.dart';
 import '../../features/tables/view/tables_screen.dart';
 import '../../shared/models/user.dart';
 import '../../shared/widgets/role_shell.dart';
-import '../../shared/widgets/staff_home.dart';
 import '../../shared/widgets/state_views.dart';
 import '../api/api_client.dart';
 
 /// Admin sections, in navigation order. Add a section here as each admin module is built.
 const _adminSections = [
   (path: '/admin/tables', dest: ShellDestination('Tables', Icons.table_restaurant_outlined)),
+  (path: '/admin/menu', dest: ShellDestination('Menu', Icons.restaurant_menu)),
   (path: '/admin/staff', dest: ShellDestination('Staff', Icons.people_outline)),
 ];
 
@@ -57,6 +61,13 @@ GoRouter buildRouter(AuthBloc auth) {
         routes: [
           GoRoute(path: '/admin/tables', builder: (c, _) => _tablesBoard(c, canManage: true)),
           GoRoute(
+            path: '/admin/menu',
+            builder: (c, _) => BlocProvider(
+              create: (c) => MenuCubit(MenuApi(c.read<ApiClient>()), includeInactive: true)..load(),
+              child: const MenuAdminScreen(),
+            ),
+          ),
+          GoRoute(
             path: '/admin/staff',
             builder: (c, _) => BlocProvider(
               create: (c) => UsersCubit(UsersApi(c.read<ApiClient>()))..load(),
@@ -75,8 +86,17 @@ GoRouter buildRouter(AuthBloc auth) {
         ),
       ),
 
-      // Kitchen (queue arrives with Phase 4.6)
-      GoRoute(path: '/kitchen', builder: (_, _) => const StaffHomeScreen(role: UserRole.kitchen)),
+      // Kitchen (the order queue joins this in Phase 4.7)
+      GoRoute(
+        path: '/kitchen',
+        builder: (c, _) => RoleShell(
+          title: 'Menu availability',
+          body: BlocProvider(
+            create: (c) => MenuCubit(MenuApi(c.read<ApiClient>()))..load(),
+            child: const AvailabilityScreen(),
+          ),
+        ),
+      ),
     ],
   );
 }

@@ -2,10 +2,14 @@
 //   flutter test test/live_api_test.dart --dart-define=LIVE_API_URL=http://localhost:8765/api/v1 \
 //     --dart-define=LIVE_EMAIL=... --dart-define=LIVE_PASSWORD=...
 // No testWidgets here on purpose: the widget binding would replace real HTTP with a mock.
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:restaurant_app/core/api/api_client.dart';
 import 'package:restaurant_app/features/admin/data/users_api.dart';
 import 'package:restaurant_app/features/auth/data/auth_repository.dart';
+import 'package:restaurant_app/features/menu/data/menu_api.dart';
 import 'package:restaurant_app/features/tables/data/tables_api.dart';
 import 'package:restaurant_app/shared/models/user.dart';
 
@@ -76,5 +80,37 @@ void main() {
     expect(t.qrUrl, isNot(oldUrl));
     t = await tables.update(t.id, {'is_active': false});
     expect(t.isActive, isFalse);
+  }, skip: skip);
+
+  test('menu API: categories, dishes, image upload and availability', () async {
+    final api = ApiClient(tokens: MemoryTokenStorage(), baseUrl: _url);
+    await AuthRepository(api).login(_email, _password);
+    final menu = MenuApi(api);
+    final tag = DateTime.now().millisecondsSinceEpoch;
+
+    final cat = await menu.saveCategory(data: {'name': 'Live $tag', 'display_order': 5});
+    var item = await menu.saveItem(data: {
+      'category_id': cat.id, 'name': 'Live Momo $tag', 'price': '250.50', 'is_vegetarian': false,
+    });
+    expect(item.pricePaisa, 25050);
+
+    // 1x1 PNG
+    final png = Uint8List.fromList([
+      0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1,
+      8, 6, 0, 0, 0, 0x1F, 0x15, 0xC4, 0x89, 0, 0, 0, 0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0, 1, 0, 0,
+      5, 0, 1, 0x0D, 0x0A, 0x2D, 0xB4, 0, 0, 0, 0, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+    ]);
+    item = await menu.uploadImage(item.id, png, 'photo.png');
+    final served = await Dio().get<List<int>>(item.fullImageUrl!.replaceFirst(
+        RegExp(r'^https?://[^/]+'), Uri.parse(_url).origin), options: Options(responseType: ResponseType.bytes));
+    expect(served.data, png);
+
+    await expectLater(menu.uploadImage(item.id, Uint8List.fromList('not an image'.codeUnits), 'x.png'),
+        throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 415)));
+
+    item = await menu.setAvailability(item.id, false);
+    expect(item.isAvailable, isFalse);
+    final public = await menu.items();
+    expect(public.firstWhere((i) => i.id == item.id).isAvailable, isFalse);
   }, skip: skip);
 }

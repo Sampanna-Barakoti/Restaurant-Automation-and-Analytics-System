@@ -13,6 +13,7 @@ from app.modules.users.models import RoleName, User
 DB = Annotated[Session, Depends(get_db)]
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
+optional_oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login", auto_error=False)
 
 _unauthorized = HTTPException(
     status.HTTP_401_UNAUTHORIZED, "Invalid or expired credentials", headers={"WWW-Authenticate": "Bearer"}
@@ -45,6 +46,20 @@ def get_current_user(db: DB, token: Annotated[str, Depends(oauth2_scheme)]) -> U
 CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
+def get_optional_staff(db: DB, token: Annotated[str | None, Depends(optional_oauth2_scheme)]) -> User | None:
+    """For public endpoints with extra options for staff. No token or a customer token = anonymous;
+    a staff token that is invalid still fails loudly."""
+    if token is None:
+        return None
+    payload = _decode(token)
+    if payload.get("role") == RoleName.CUSTOMER:
+        return None
+    return load_user_from_token(db, token, "access")
+
+
+OptionalStaff = Annotated[User | None, Depends(get_optional_staff)]
+
+
 def require_roles(*roles: RoleName):
     allowed = {r.value for r in roles}
 
@@ -57,6 +72,7 @@ def require_roles(*roles: RoleName):
 
 
 AdminUser = Annotated[User, Depends(require_roles(RoleName.ADMIN))]
+KitchenOrAdmin = Annotated[User, Depends(require_roles(RoleName.ADMIN, RoleName.KITCHEN))]
 StaffUser = Annotated[User, Depends(require_roles(RoleName.ADMIN, RoleName.WAITER))]
 
 

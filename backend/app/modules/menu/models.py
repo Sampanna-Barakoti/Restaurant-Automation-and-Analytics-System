@@ -35,6 +35,10 @@ class MenuItem(Base):
 
     recipe: Mapped[list["RecipeIngredient"]] = relationship(cascade="all, delete-orphan")
 
+    @property
+    def image_url(self) -> str | None:
+        return f"/media/{self.image_path}" if self.image_path else None
+
 
 class RecipeIngredient(Base):
     """A menu item's recipe is the set of its rows here (no separate 1:1 recipes table)."""

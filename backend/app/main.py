@@ -7,6 +7,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.core.config import settings
 from app.modules.auth.router import router as auth_router
+from app.modules.menu.router import router as menu_router
 from app.modules.tables.router import public_router as customer_router
 from app.modules.tables.router import router as tables_router
 from app.modules.users.router import router as users_router
@@ -33,6 +34,7 @@ api = APIRouter(prefix="/api/v1")
 api.include_router(auth_router)
 api.include_router(users_router)
 api.include_router(tables_router)
+api.include_router(menu_router)
 api.include_router(customer_router)
 app.include_router(api)
 
