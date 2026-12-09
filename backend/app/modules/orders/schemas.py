@@ -44,3 +44,16 @@ class OrderOut(BaseModel):
     subtotal: MoneyOut  # before service charge / VAT, which the bill adds
     created_at: datetime
     updated_at: datetime
+
+
+class StaffOrderCreate(OrderCreate):
+    """A waiter ordering on a customer's behalf. Opens the table's visit if none is open."""
+    table_id: int
+
+
+class OrderItemsIn(BaseModel):
+    items: list[OrderLineIn] = Field(min_length=1, max_length=30)
+
+
+class ReasonIn(BaseModel):
+    reason: str = Field(min_length=1, max_length=300)

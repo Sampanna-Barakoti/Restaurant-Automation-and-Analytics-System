@@ -13,6 +13,7 @@ import 'package:restaurant_app/features/customer/data/customer_api.dart';
 import 'package:restaurant_app/features/inventory/data/inventory_api.dart';
 import 'package:restaurant_app/features/menu/data/menu_api.dart';
 import 'package:restaurant_app/features/orders/data/order.dart';
+import 'package:restaurant_app/features/orders/data/orders_api.dart';
 import 'package:restaurant_app/features/tables/data/tables_api.dart';
 import 'package:restaurant_app/shared/models/user.dart';
 
@@ -179,5 +180,53 @@ void main() {
     await menu.setAvailability(dish.id, false);
     await expectLater(phone.placeOrder([{'menu_item_id': dish.id, 'quantity': 1}]),
         throwsA(isA<ApiException>().having((e) => e.message, 'message', contains('Sold out'))));
+  }, skip: skip);
+
+  test('waiter: accept, edit, reject, cancel, and order for a table', () async {
+    final admin = ApiClient(tokens: MemoryTokenStorage(), baseUrl: _url);
+    await AuthRepository(admin).login(_email, _password);
+    final tag = DateTime.now().millisecondsSinceEpoch;
+    await UsersApi(admin).create(
+        fullName: 'Live Waiter', email: 'waiter$tag@example.com', password: 'waiter-pass-123', role: UserRole.waiter);
+    final waiterClient = ApiClient(tokens: MemoryTokenStorage(), baseUrl: _url);
+    await AuthRepository(waiterClient).login('waiter$tag@example.com', 'waiter-pass-123');
+    final orders = OrdersApi(waiterClient);
+
+    final table = await TablesApi(admin).create(number: 7000 + tag % 999, capacity: 4);
+    final menu = MenuApi(admin);
+    final cat = await menu.saveCategory(data: {'name': 'Waiter $tag'});
+    final momo = await menu.saveItem(
+        data: {'category_id': cat.id, 'name': 'W Momo $tag', 'price': '250.00', 'is_vegetarian': false});
+    final dal = await menu.saveItem(
+        data: {'category_id': cat.id, 'name': 'W Dal $tag', 'price': '300.00', 'is_vegetarian': true});
+
+    final phone = CustomerApi(ApiClient(tokens: MemoryTokenStorage(), baseUrl: _url));
+    await phone.startVisit(table.qrUrl.split('/#/t/').last);
+    final a = await phone.placeOrder([{'menu_item_id': momo.id, 'quantity': 1}]);
+    final b = await phone.placeOrder([{'menu_item_id': dal.id, 'quantity': 1}]);
+
+    expect((await orders.list(statuses: [OrderStatus.pending])).map((o) => o.id), containsAll([a.id, b.id]));
+
+    var o = await orders.accept(a.id);
+    expect(o.status, OrderStatus.accepted);
+    await expectLater(orders.accept(a.id), throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 409)));
+
+    o = await orders.editItems(a.id, [
+      {'menu_item_id': momo.id, 'quantity': 2, 'special_instructions': 'less oil'},
+      {'menu_item_id': dal.id, 'quantity': 1},
+    ]);
+    expect(o.subtotalPaisa, 80000);
+
+    o = await orders.reject(b.id, 'Out of dal');
+    expect((await phone.orders()).firstWhere((x) => x.id == b.id).statusReason, 'Out of dal');
+
+    o = await orders.cancel(a.id, 'Guest left');
+    expect(o.status, OrderStatus.cancelled);
+
+    final mine = await orders.place(table.id, [{'menu_item_id': dal.id, 'quantity': 3}], note: 'birthday');
+    expect(mine.status, OrderStatus.accepted);
+    expect(mine.source, 'waiter');
+    expect(mine.subtotalPaisa, 90000);
+    expect((await phone.orders()).map((x) => x.id), contains(mine.id)); // same table visit
   }, skip: skip);
 }

@@ -17,6 +17,9 @@ import '../../features/kitchen/view/availability_screen.dart';
 import '../../features/menu/bloc/menu_cubit.dart';
 import '../../features/menu/data/menu_api.dart';
 import '../../features/menu/view/menu_admin_screen.dart';
+import '../../features/orders/bloc/orders_cubit.dart';
+import '../../features/orders/data/orders_api.dart';
+import '../../features/orders/view/orders_screen.dart';
 import '../../features/tables/bloc/tables_cubit.dart';
 import '../../features/tables/data/tables_api.dart';
 import '../../features/tables/view/tables_screen.dart';
@@ -31,6 +34,11 @@ const _adminSections = [
   (path: '/admin/menu', dest: ShellDestination('Menu', Icons.restaurant_menu)),
   (path: '/admin/ingredients', dest: ShellDestination('Ingredients', Icons.kitchen_outlined)),
   (path: '/admin/staff', dest: ShellDestination('Staff', Icons.people_outline)),
+];
+
+const _waiterSections = [
+  (path: '/waiter/orders', dest: ShellDestination('Orders', Icons.receipt_long)),
+  (path: '/waiter/tables', dest: ShellDestination('Tables', Icons.table_restaurant_outlined)),
 ];
 
 Widget _tablesBoard(BuildContext context, {required bool canManage}) => BlocProvider(
@@ -93,12 +101,28 @@ GoRouter buildRouter(AuthBloc auth) {
       ),
 
       // Waiter
-      GoRoute(
-        path: '/waiter',
-        builder: (c, _) => RoleShell(
-          title: 'Tables',
-          body: _tablesBoard(c, canManage: false),
-        ),
+      GoRoute(path: '/waiter', redirect: (_, _) => _waiterSections.first.path),
+      ShellRoute(
+        builder: (context, state, child) {
+          final index = _waiterSections.indexWhere((s) => state.matchedLocation.startsWith(s.path));
+          return RoleShell(
+            title: UserRole.waiter.label,
+            destinations: [for (final s in _waiterSections) s.dest],
+            selectedIndex: index < 0 ? 0 : index,
+            onDestinationSelected: (i) => context.go(_waiterSections[i].path),
+            body: child,
+          );
+        },
+        routes: [
+          GoRoute(
+            path: '/waiter/orders',
+            builder: (c, _) => BlocProvider(
+              create: (c) => OrdersCubit(OrdersApi(c.read<ApiClient>()))..load(),
+              child: OrdersScreen(tablesApi: TablesApi(c.read<ApiClient>())),
+            ),
+          ),
+          GoRoute(path: '/waiter/tables', builder: (c, _) => _tablesBoard(c, canManage: false)),
+        ],
       ),
 
       // Kitchen (the order queue joins this in Phase 4.7)

@@ -64,6 +64,25 @@ def transition(
 
 # --- creation and read models (shared by customer and waiter endpoints) -----------------
 
+def _menu_for(db: Session, lines: list[OrderLineIn]) -> dict[int, MenuItem]:
+    """The ordered dishes, keyed by id. Rejects repeated dishes and dishes no longer on the menu."""
+    ids = [line.menu_item_id for line in lines]
+    if len(ids) != len(set(ids)):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Each dish may appear once; use the quantity instead")
+    items = {
+        item.id: item
+        for item, category_active in db.execute(
+            select(MenuItem, MenuCategory.is_active)
+            .join(MenuCategory, MenuCategory.id == MenuItem.category_id)
+            .where(MenuItem.id.in_(ids))
+        )
+        if item.is_active and category_active
+    }
+    if len(items) != len(ids):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Some dishes are no longer on the menu. Please refresh.")
+    return items
+
+
 def create_order(
     db: Session,
     session_id: int,
@@ -75,22 +94,8 @@ def create_order(
 ) -> Order:
     """Prices come from the database at order time; anything a client sends about price is ignored.
     Customer orders start PENDING (a waiter must accept); waiter orders go straight to the kitchen."""
-    ids = [line.menu_item_id for line in lines]
-    if len(ids) != len(set(ids)):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Each dish may appear once; use the quantity instead")
-
-    items = {
-        item.id: (item, category_active)
-        for item, category_active in db.execute(
-            select(MenuItem, MenuCategory.is_active)
-            .join(MenuCategory, MenuCategory.id == MenuItem.category_id)
-            .where(MenuItem.id.in_(ids))
-        )
-    }
-    missing = [i for i in ids if i not in items or not items[i][0].is_active or not items[i][1]]
-    if missing:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Some dishes are no longer on the menu. Please refresh.")
-    sold_out = [items[i][0].name for i in ids if not items[i][0].is_available]
+    items = _menu_for(db, lines)
+    sold_out = [items[line.menu_item_id].name for line in lines if not items[line.menu_item_id].is_available]
     if sold_out:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Sold out: {', '.join(sold_out)}")
 
@@ -105,7 +110,7 @@ def create_order(
             OrderItem(
                 menu_item_id=line.menu_item_id,
                 quantity=line.quantity,
-                unit_price=items[line.menu_item_id][0].price,
+                unit_price=items[line.menu_item_id].price,
                 special_instructions=(line.special_instructions or "").strip() or None,
             )
             for line in lines
@@ -115,6 +120,48 @@ def create_order(
     db.flush()
     record_creation(db, order, placed_by_id)
     return order
+
+
+def replace_items(db: Session, order: Order, lines: list[OrderLineIn], *, actor_id: int) -> None:
+    """Waiter edits an order before cooking starts. Kept dishes keep their original price; added
+    dishes take today's price. A sold-out dish can stay but not be added or increased."""
+    if order.status not in (S.PENDING, S.ACCEPTED):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, f"Order #{order.id} is {order.status.value}; it can only change before cooking"
+        )
+    menu = _menu_for(db, lines)
+    existing = {it.menu_item_id: it for it in order.items}
+    sold_out = [
+        menu[line.menu_item_id].name
+        for line in lines
+        if not menu[line.menu_item_id].is_available
+        and line.quantity > (existing[line.menu_item_id].quantity if line.menu_item_id in existing else 0)
+    ]
+    if sold_out:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"Sold out: {', '.join(sold_out)}")
+
+    def summary(pairs) -> str:
+        return ", ".join(f"{q}x {name}" for name, q in pairs)
+
+    names = dict(db.execute(select(MenuItem.id, MenuItem.name).where(MenuItem.id.in_(existing))).all())
+    before = summary((names[it.menu_item_id], it.quantity) for it in order.items)
+    keep = {line.menu_item_id for line in lines}
+    order.items[:] = [it for it in order.items if it.menu_item_id in keep]
+    for line in lines:
+        note = (line.special_instructions or "").strip() or None
+        if line.menu_item_id in existing:
+            it = existing[line.menu_item_id]
+            it.quantity, it.special_instructions = line.quantity, note
+        else:
+            order.items.append(OrderItem(
+                menu_item_id=line.menu_item_id, quantity=line.quantity,
+                unit_price=menu[line.menu_item_id].price, special_instructions=note,
+            ))
+    after = summary((menu[line.menu_item_id].name, line.quantity) for line in lines)
+    db.add(OrderStatusHistory(
+        order_id=order.id, from_status=order.status, to_status=order.status, changed_by_id=actor_id,
+        note=f"Items changed: {before} -> {after}"[:1000],
+    ))
 
 
 def orders_out(db: Session, orders: list[Order]) -> list[OrderOut]:

@@ -1,6 +1,6 @@
 # Restaurant Automation & Analytics System — Architecture and Development Plan
 
-Status: **Phase 4 in progress (4.1–4.5 done).**
+Status: **Phase 4 in progress (4.1–4.6 done).**
 
 ---
 
@@ -230,12 +230,12 @@ Role key: **C** customer session · **W** waiter · **K** kitchen · **A** admin
 | Purchases | `GET/POST/PATCH /purchase-orders`, `POST /purchase-orders/{id}/receive` | A |
 | Waste | `POST /waste`, `GET /waste?from=&to=&reason=` | A (K may record) |
 | Customer orders | `GET /customer/orders` (this visit only), `POST /customer/orders` (prices taken from the DB; at most 3 pending per visit → 429; sold out → 409), `POST /customer/orders/{id}/cancel` (own orders, only while PENDING) | C |
-| Orders | `POST /orders` | C, W |
-| | `GET /orders?status=&table=`, `GET /orders/{id}` (C: own session only) | C, W, K, A |
-| | `POST /orders/{id}/accept`, `/reject`, `PATCH /orders/{id}/items` (before cooking) | W |
+| Orders (staff) | `POST /orders` (waiter orders for a table: opens the visit if needed, starts ACCEPTED) | W, A |
+| | `GET /orders?status=&table_id=` (default: all active, oldest first), `GET /orders/{id}` | W, K, A |
+| | `POST /orders/{id}/accept`, `/reject` (reason required), `PUT /orders/{id}/items` (before cooking; kept dishes keep their price, change logged in history) | W, A |
 | | `POST /orders/{id}/start`, `/ready` | K |
 | | `POST /orders/{id}/served` | W, K |
-| | `POST /orders/{id}/cancel` (after cooking: A only) | C (PENDING only), W, A |
+| | `POST /orders/{id}/cancel` (reason required; after cooking: A only) | W, A |
 | Billing | `POST /sessions/{id}/bill`, `GET /bills/{id}`, `GET /bills?from=&to=` | C (view own), W, A |
 | | `POST /bills/{id}/discount` | A |
 | | `POST /bills/{id}/payments`, `POST /bills/{id}/refund` | W, A (refund: A) |
@@ -343,7 +343,8 @@ Dependencies between modules: auth → users/tables → menu → ingredients/rec
   - [x] 4.3 menu and categories: backend CRUD, public filtered menu, image upload, kitchen/admin availability toggle; Flutter admin Menu section (filters, dish grid, category and dish dialogs, photo upload via `image_picker`), kitchen Menu availability screen, shared `Money` (exact paisa), `VegBadge`, `MenuImage`
   - [x] 4.4 ingredients, units and recipes: backend ingredient CRUD (fixed base unit, stock only through the ledger), low-stock flag, unit conversion service, recipe GET/PUT with cost and margin estimates; API decimals always fixed-format (`app/core/types.py`); Flutter admin Ingredients section and full-screen recipe editor (unit choices filtered by dimension, live cost and margin)
   - [x] 4.5 customer ordering: order state machine service (every transition audited in `order_status_history`), customer order endpoints; Flutter Web customer app at `/#/t/<qr_token>` (no login): menu with search, veg and category filters, cart with per-dish notes, confirmation dialog, My orders with progress steps and cancel-while-pending; status refreshes every 10 s until WebSockets arrive in 4.7
-  - [ ] 4.6 waiter order management · 4.7 kitchen display and WebSockets
+  - [x] 4.6 waiter order management: staff order endpoints (accept, reject, edit before cooking, cancel, served, order for a table) with row locks so two waiters can't both act; Flutter waiter area with Orders and Tables tabs, order board (needs confirmation / in progress), reason dialogs, order editor reusing the customer menu and cart; board refreshes every 10 s
+  - [ ] 4.7 kitchen display and WebSockets
   - [ ] 4.8 billing · 4.9 inventory ledger · 4.10 waste
 - [ ] Phase 5: analytics
 - [ ] Phase 6: market basket analysis · forecasting · ingredient demand · segmentation · recommendations

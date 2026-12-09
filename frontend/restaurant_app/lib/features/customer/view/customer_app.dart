@@ -63,7 +63,11 @@ class _CustomerHomeState extends State<_CustomerHome> {
           BlocProvider.value(value: context.read<CustomerCubit>()),
           BlocProvider.value(value: context.read<MenuCubit>()),
         ],
-        child: const CartPage(),
+        child: CartPage(
+          onSubmit: (cart) => context
+              .read<CustomerCubit>()
+              .place(cart.toApiLines(), note: cart.note.trim().isEmpty ? null : cart.note.trim()),
+        ),
       ),
     ));
     if (placed == true && mounted) setState(() => _tab = 1);

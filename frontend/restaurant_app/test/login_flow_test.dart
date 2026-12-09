@@ -28,6 +28,7 @@ void main() {
     await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();
     // Waiters land on the tables board (no backend in widget tests, so it shows its error state).
+    expect(find.text('Orders'), findsOneWidget); // waiters land on the order board
     expect(find.text('Tables'), findsOneWidget);
     expect(find.text('Try again'), findsOneWidget);
 

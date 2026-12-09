@@ -6,7 +6,6 @@ import '../../../shared/widgets/feedback.dart';
 import '../../../shared/widgets/menu_widgets.dart';
 import '../../menu/bloc/menu_cubit.dart';
 import '../bloc/cart_cubit.dart';
-import '../bloc/customer_cubit.dart';
 import 'customer_menu_page.dart';
 
 /// Sticky bar under the menu: item count, running total, open cart.
@@ -39,8 +38,22 @@ class CartBar extends StatelessWidget {
 }
 
 /// Cart review. "Place order" shows a confirmation summary before anything is sent.
+/// Shared by the customer app and the waiter's order editor through [onSubmit].
 class CartPage extends StatefulWidget {
-  const CartPage({super.key});
+  const CartPage({
+    super.key,
+    required this.onSubmit,
+    this.title = 'Your order',
+    this.submitLabel = 'Place order',
+    this.confirmMessage = 'A waiter will confirm your order before it goes to the kitchen.',
+    this.successMessage = 'Order sent! A waiter will confirm it shortly.',
+    this.showOrderNote = true,
+  });
+
+  /// Sends the cart. Throws ApiException on failure (shown as a snackbar, cart kept).
+  final Future<void> Function(CartState cart) onSubmit;
+  final String title, submitLabel, confirmMessage, successMessage;
+  final bool showOrderNote;
 
   @override
   State<CartPage> createState() => _CartPageState();
@@ -72,7 +85,7 @@ class _CartPageState extends State<CartPage> {
               Text(Money.format(cart.totalPaisa), style: const TextStyle(fontWeight: FontWeight.w700)),
             ]),
             const SizedBox(height: 12),
-            const Text('A waiter will confirm your order before it goes to the kitchen.'),
+            Text(widget.confirmMessage),
           ]),
         ),
         actions: [
@@ -84,12 +97,8 @@ class _CartPageState extends State<CartPage> {
     if (ok != true || !mounted) return;
 
     setState(() => _placing = true);
-    final customer = context.read<CustomerCubit>(), cartCubit = context.read<CartCubit>();
-    final placed = await runAction(
-      context,
-      () => customer.place(cart.toApiLines(), note: cart.note.trim().isEmpty ? null : cart.note.trim()),
-      success: 'Order sent! A waiter will confirm it shortly.',
-    );
+    final cartCubit = context.read<CartCubit>();
+    final placed = await runAction(context, () => widget.onSubmit(cart), success: widget.successMessage);
     if (!mounted) return;
     if (placed) {
       cartCubit.clear();
@@ -107,7 +116,7 @@ class _CartPageState extends State<CartPage> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Your order')),
+      appBar: AppBar(title: Text(widget.title)),
       body: cart.lines.isEmpty
           ? const Center(child: Text('Your cart is empty.'))
           : Center(
@@ -152,13 +161,14 @@ class _CartPageState extends State<CartPage> {
                           ]),
                         ),
                       ),
-                    TextFormField(
-                      initialValue: cart.note,
-                      maxLength: 500,
-                      maxLines: 2,
-                      decoration: const InputDecoration(labelText: 'Note for the whole order (optional)'),
-                      onChanged: cubit.setNote,
-                    ),
+                    if (widget.showOrderNote)
+                      TextFormField(
+                        initialValue: cart.note,
+                        maxLength: 500,
+                        maxLines: 2,
+                        decoration: const InputDecoration(labelText: 'Note for the whole order (optional)'),
+                        onChanged: cubit.setNote,
+                      ),
                     const SizedBox(height: 8),
                     Row(children: [
                       Expanded(child: Text('Subtotal', style: theme.textTheme.titleLarge)),
@@ -177,7 +187,7 @@ class _CartPageState extends State<CartPage> {
                 padding: const EdgeInsets.all(16),
                 child: FilledButton(
                   onPressed: _placing ? null : _confirmAndPlace,
-                  child: Text(_placing ? 'Sending…' : 'Place order'),
+                  child: Text(_placing ? 'Sending…' : widget.submitLabel),
                 ),
               ),
             ),

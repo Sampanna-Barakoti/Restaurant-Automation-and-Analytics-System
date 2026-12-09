@@ -42,7 +42,7 @@ class CartState extends Equatable {
 }
 
 class CartCubit extends Cubit<CartState> {
-  CartCubit() : super(const CartState());
+  CartCubit([List<CartLine> lines = const []]) : super(CartState(lines: lines));
 
   static const maxPerItem = 50; // matches the backend limit
 
