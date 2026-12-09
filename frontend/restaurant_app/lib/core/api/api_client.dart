@@ -80,7 +80,11 @@ class _AuthInterceptor extends QueuedInterceptor {
   Future<void> onError(DioException err, ErrorInterceptorHandler handler) async {
     final request = err.requestOptions;
     final usedAuth = request.headers['Authorization'] as String?;
-    if (err.response?.statusCode != 401 || usedAuth == null || request.extra['retried'] == true) {
+    // Only staff requests are refreshed; customer (QR visit) calls carry their own token and opt out.
+    if (err.response?.statusCode != 401 ||
+        usedAuth == null ||
+        request.extra['auth'] == false ||
+        request.extra['retried'] == true) {
       return handler.next(err);
     }
 

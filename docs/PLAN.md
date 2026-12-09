@@ -1,6 +1,6 @@
 # Restaurant Automation & Analytics System — Architecture and Development Plan
 
-Status: **Phase 4 in progress (4.1–4.4 done).**
+Status: **Phase 4 in progress (4.1–4.5 done).**
 
 ---
 
@@ -126,7 +126,7 @@ All stock is stored in each ingredient's **base unit** (g, ml or pcs). Other uni
 
 | Event | Stock effect | Ledger rows (`stock_movements`) |
 |---|---|---|
-| Order placed (PENDING / ACCEPTED) | **None.** An *availability check* blocks ordering items whose ingredients are short | — |
+| Order placed (PENDING / ACCEPTED) | **None.** An *availability check* blocks ordering items whose ingredients are short (added in 4.9, once purchases can put stock in; until then only the manual sold-out flag blocks ordering) | — |
 | Order → PREPARING | **Deducted.** Recipe quantity × ordered quantity, taken from batches earliest-expiry-first (FEFO) at each batch's cost | `CONSUMPTION` (negative), one per batch used |
 | Cancelled before PREPARING | None, because nothing was deducted | — |
 | Cancelled after PREPARING | Food was cooked, so stock is **not** restored. The consumption is reclassified as waste | `REVERSAL` (+) and `WASTE` (−) per batch, plus a `waste_records` row (reason `cancelled_after_prep`) |
@@ -229,6 +229,7 @@ Role key: **C** customer session · **W** waiter · **K** kitchen · **A** admin
 | Suppliers | `GET/POST/PATCH /suppliers` | A |
 | Purchases | `GET/POST/PATCH /purchase-orders`, `POST /purchase-orders/{id}/receive` | A |
 | Waste | `POST /waste`, `GET /waste?from=&to=&reason=` | A (K may record) |
+| Customer orders | `GET /customer/orders` (this visit only), `POST /customer/orders` (prices taken from the DB; at most 3 pending per visit → 429; sold out → 409), `POST /customer/orders/{id}/cancel` (own orders, only while PENDING) | C |
 | Orders | `POST /orders` | C, W |
 | | `GET /orders?status=&table=`, `GET /orders/{id}` (C: own session only) | C, W, K, A |
 | | `POST /orders/{id}/accept`, `/reject`, `PATCH /orders/{id}/items` (before cooking) | W |
@@ -341,7 +342,7 @@ Dependencies between modules: auth → users/tables → menu → ingredients/rec
   - [x] 4.2 tables and QR codes: backend tables module (CRUD, waiter assignment, manual status rules, open and close visits, QR regeneration, public QR session endpoint, customer token scoped to one visit); Flutter table board (admin manages, waiter operates), QR dialog (`qr_flutter`), admin shell with Tables and Staff sections
   - [x] 4.3 menu and categories: backend CRUD, public filtered menu, image upload, kitchen/admin availability toggle; Flutter admin Menu section (filters, dish grid, category and dish dialogs, photo upload via `image_picker`), kitchen Menu availability screen, shared `Money` (exact paisa), `VegBadge`, `MenuImage`
   - [x] 4.4 ingredients, units and recipes: backend ingredient CRUD (fixed base unit, stock only through the ledger), low-stock flag, unit conversion service, recipe GET/PUT with cost and margin estimates; API decimals always fixed-format (`app/core/types.py`); Flutter admin Ingredients section and full-screen recipe editor (unit choices filtered by dimension, live cost and margin)
-  - [ ] 4.5 customer ordering (QR landing screen, menu, cart, order, tracking)
+  - [x] 4.5 customer ordering: order state machine service (every transition audited in `order_status_history`), customer order endpoints; Flutter Web customer app at `/#/t/<qr_token>` (no login): menu with search, veg and category filters, cart with per-dish notes, confirmation dialog, My orders with progress steps and cancel-while-pending; status refreshes every 10 s until WebSockets arrive in 4.7
   - [ ] 4.6 waiter order management · 4.7 kitchen display and WebSockets
   - [ ] 4.8 billing · 4.9 inventory ledger · 4.10 waste
 - [ ] Phase 5: analytics

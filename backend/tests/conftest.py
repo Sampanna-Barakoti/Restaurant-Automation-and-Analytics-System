@@ -18,6 +18,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import create_engine, make_url, select, text  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
+import app.core.security as security  # noqa: E402
 from app.core.db import engine, get_db  # noqa: E402
 from app.core.security import hash_password  # noqa: E402
 from app.main import app  # noqa: E402
@@ -31,6 +32,13 @@ def _ensure_database(url: str) -> None:
         if not c.scalar(text("SELECT 1 FROM pg_database WHERE datname = :n"), {"n": u.database}):
             c.execute(text(f'CREATE DATABASE "{u.database}"'))
     admin.dispose()
+
+
+# Tests only: cheap argon2 parameters. Production keeps pwdlib's recommended (deliberately slow) settings.
+from pwdlib import PasswordHash  # noqa: E402
+from pwdlib.hashers.argon2 import Argon2Hasher  # noqa: E402
+
+security._hasher = PasswordHash((Argon2Hasher(time_cost=1, memory_cost=1024, parallelism=1),))
 
 
 @pytest.fixture(scope="session", autouse=True)

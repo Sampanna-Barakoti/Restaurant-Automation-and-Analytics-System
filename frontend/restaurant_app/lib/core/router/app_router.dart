@@ -9,6 +9,7 @@ import '../../features/admin/data/users_api.dart';
 import '../../features/admin/view/staff_screen.dart';
 import '../../features/auth/bloc/auth_bloc.dart';
 import '../../features/auth/view/login_screen.dart';
+import '../../features/customer/view/customer_app.dart';
 import '../../features/inventory/bloc/ingredients_cubit.dart';
 import '../../features/inventory/data/inventory_api.dart';
 import '../../features/inventory/view/ingredients_screen.dart';
@@ -48,6 +49,9 @@ GoRouter buildRouter(AuthBloc auth) {
           path: '/splash',
           builder: (_, _) => const Scaffold(body: LoadingView(message: 'Starting…'))),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
+
+      // Customer (public: the table QR code links here)
+      GoRoute(path: '/t/:token', builder: (_, s) => CustomerApp(qrToken: s.pathParameters['token']!)),
 
       // Admin
       GoRoute(path: '/admin', redirect: (_, _) => _adminSections.first.path),
@@ -114,6 +118,7 @@ GoRouter buildRouter(AuthBloc auth) {
 
 /// Pure function so it can be unit-tested without widgets.
 String? authRedirect(AuthState auth, String location) {
+  if (location.startsWith('/t/')) return null; // customer pages need no staff login
   return switch (auth) {
     AuthUnknown() => location == '/splash' ? null : '/splash',
     Unauthenticated() => location == '/login' ? null : '/login',

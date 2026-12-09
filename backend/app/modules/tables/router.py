@@ -13,6 +13,7 @@ from app.modules.orders.models import Order, OrderStatus
 from app.modules.tables.models import DiningSession, RestaurantTable, SessionStatus, TableStatus
 from app.modules.tables.schemas import (
     CustomerSessionOut,
+    CustomerVisitOut,
     SessionOut,
     TableCreate,
     TableOut,
@@ -221,6 +222,7 @@ def start_customer_session(qr_token: str, db: DB):
     )
 
 
-@public_router.get("/customer/session", response_model=SessionOut)
-def current_customer_session(session: CustomerSession):
-    return session
+@public_router.get("/customer/session", response_model=CustomerVisitOut)
+def current_customer_session(session: CustomerSession, db: DB):
+    table = db.get(RestaurantTable, session.table_id)
+    return CustomerVisitOut.model_validate({**SessionOut.model_validate(session).model_dump(), "table_number": table.number})

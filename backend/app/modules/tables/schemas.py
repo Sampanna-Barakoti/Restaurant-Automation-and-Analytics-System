@@ -46,6 +46,10 @@ class SessionOut(BaseModel):
     closed_at: datetime | None
 
 
+class CustomerVisitOut(SessionOut):
+    table_number: int
+
+
 class CustomerSessionOut(BaseModel):
     access_token: str
     token_type: str = "bearer"

@@ -9,8 +9,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:restaurant_app/core/api/api_client.dart';
 import 'package:restaurant_app/features/admin/data/users_api.dart';
 import 'package:restaurant_app/features/auth/data/auth_repository.dart';
+import 'package:restaurant_app/features/customer/data/customer_api.dart';
 import 'package:restaurant_app/features/inventory/data/inventory_api.dart';
 import 'package:restaurant_app/features/menu/data/menu_api.dart';
+import 'package:restaurant_app/features/orders/data/order.dart';
 import 'package:restaurant_app/features/tables/data/tables_api.dart';
 import 'package:restaurant_app/shared/models/user.dart';
 
@@ -142,5 +144,40 @@ void main() {
     await expectLater(inv.saveRecipe(dish.id, [{'ingredient_id': bun.id, 'quantity': '5', 'unit_code': 'g'}]),
         throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 400)));
     expect((await inv.recipe(dish.id)).lines.length, 2); // failed save changed nothing
+  }, skip: skip);
+
+  test('customer ordering: QR visit, place, list, cancel, server-side prices', () async {
+    final staff = ApiClient(tokens: MemoryTokenStorage(), baseUrl: _url);
+    await AuthRepository(staff).login(_email, _password);
+    final tag = DateTime.now().millisecondsSinceEpoch;
+    final table = await TablesApi(staff).create(number: 8000 + tag % 999, capacity: 4);
+    final menu = MenuApi(staff);
+    final cat = await menu.saveCategory(data: {'name': 'Cust $tag'});
+    final dish = await menu.saveItem(
+        data: {'category_id': cat.id, 'name': 'Cust Dal $tag', 'price': '300.00', 'is_vegetarian': true});
+
+    // A phone with no staff login: the QR token is all it has.
+    final phone = CustomerApi(ApiClient(tokens: MemoryTokenStorage(), baseUrl: _url));
+    await expectLater(phone.startVisit('not-a-real-token'),
+        throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 404)));
+    final visit = await phone.startVisit(table.qrUrl.split('/#/t/').last);
+    expect(visit.tableNumber, table.number);
+
+    final order = await phone.placeOrder([
+      {'menu_item_id': dish.id, 'quantity': 2, 'special_instructions': 'no onion', 'unit_price': '1.00'},
+    ], note: 'window seat');
+    expect(order.status, OrderStatus.pending);
+    expect(order.subtotalPaisa, 60000); // the sent price is ignored
+    expect(order.items.single.specialInstructions, 'no onion');
+    expect((await phone.orders()).map((o) => o.id), [order.id]);
+
+    final cancelled = await phone.cancel(order.id);
+    expect(cancelled.status, OrderStatus.cancelled);
+    await expectLater(phone.cancel(order.id),
+        throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 409)));
+
+    await menu.setAvailability(dish.id, false);
+    await expectLater(phone.placeOrder([{'menu_item_id': dish.id, 'quantity': 1}]),
+        throwsA(isA<ApiException>().having((e) => e.message, 'message', contains('Sold out'))));
   }, skip: skip);
 }

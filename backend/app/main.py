@@ -9,6 +9,7 @@ from app.core.config import settings
 from app.modules.auth.router import router as auth_router
 from app.modules.inventory.router import router as inventory_router
 from app.modules.menu.router import router as menu_router
+from app.modules.orders.customer_router import router as customer_orders_router
 from app.modules.tables.router import public_router as customer_router
 from app.modules.tables.router import router as tables_router
 from app.modules.users.router import router as users_router
@@ -38,6 +39,7 @@ api.include_router(tables_router)
 api.include_router(menu_router)
 api.include_router(inventory_router)
 api.include_router(customer_router)
+api.include_router(customer_orders_router)
 app.include_router(api)
 
 Path(settings.media_dir).mkdir(exist_ok=True)
