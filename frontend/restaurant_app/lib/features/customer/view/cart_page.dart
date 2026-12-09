@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -5,6 +6,7 @@ import '../../../core/utils/money.dart';
 import '../../../shared/widgets/feedback.dart';
 import '../../../shared/widgets/menu_widgets.dart';
 import '../../menu/bloc/menu_cubit.dart';
+import '../../recommendations/data/suggestion.dart';
 import '../bloc/cart_cubit.dart';
 import 'customer_menu_page.dart';
 
@@ -48,12 +50,16 @@ class CartPage extends StatefulWidget {
     this.confirmMessage = 'A waiter will confirm your order before it goes to the kitchen.',
     this.successMessage = 'Order sent! A waiter will confirm it shortly.',
     this.showOrderNote = true,
+    this.suggest,
   });
 
   /// Sends the cart. Throws ApiException on failure (shown as a snackbar, cart kept).
   final Future<void> Function(CartState cart) onSubmit;
   final String title, submitLabel, confirmMessage, successMessage;
   final bool showOrderNote;
+
+  /// Optional "goes well with" lookup; nothing is shown if it is null, fails or finds nothing.
+  final SuggestFn? suggest;
 
   @override
   State<CartPage> createState() => _CartPageState();
@@ -161,6 +167,8 @@ class _CartPageState extends State<CartPage> {
                           ]),
                         ),
                       ),
+                    if (widget.suggest != null)
+                      _Suggestions(suggest: widget.suggest!, itemIds: [for (final l in cart.lines) l.item.id]),
                     if (widget.showOrderNote)
                       TextFormField(
                         initialValue: cart.note,
@@ -191,6 +199,74 @@ class _CartPageState extends State<CartPage> {
                 ),
               ),
             ),
+    );
+  }
+}
+
+/// "Goes well with" chips under the cart lines. Tapping one adds the dish.
+class _Suggestions extends StatefulWidget {
+  const _Suggestions({required this.suggest, required this.itemIds});
+  final SuggestFn suggest;
+  final List<int> itemIds;
+
+  @override
+  State<_Suggestions> createState() => _SuggestionsState();
+}
+
+class _SuggestionsState extends State<_Suggestions> {
+  List<Suggestion> _found = const [];
+  var _request = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(_Suggestions old) {
+    super.didUpdateWidget(old);
+    if (!listEquals(old.itemIds, widget.itemIds)) _load();
+  }
+
+  Future<void> _load() async {
+    final mine = ++_request;
+    List<Suggestion> found;
+    try {
+      found = await widget.suggest(widget.itemIds);
+    } catch (_) {
+      found = const []; // suggestions are a nicety, never an error
+    }
+    if (mounted && mine == _request) setState(() => _found = found);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final menu = context.read<MenuCubit>().state.items;
+    final cubit = context.read<CartCubit>();
+    // Only dishes the menu still offers can be added.
+    final shown = [
+      for (final s in _found)
+        if (menu.any((m) => m.id == s.menuItemId && m.isAvailable)) s
+    ];
+    if (shown.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Goes well with', style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final s in shown)
+            Tooltip(
+              message: 'Often ordered with ${s.because.join(' and ')}',
+              child: ActionChip(
+                avatar: const Icon(Icons.add, size: 18),
+                label: Text('${s.name} · ${Money.format(s.pricePaisa)}'),
+                onPressed: () => cubit.add(menu.firstWhere((m) => m.id == s.menuItemId)),
+              ),
+            ),
+        ]),
+      ]),
     );
   }
 }

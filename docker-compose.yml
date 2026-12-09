@@ -1,0 +1,51 @@
+# Whole system: database + API + web app.   docker compose up --build
+# Needs a .env next to this file (copy .env.example) and the web app built once (see docs/SETUP.md).
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: restaurant
+      POSTGRES_USER: restaurant
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U restaurant -d restaurant"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://restaurant:${POSTGRES_PASSWORD}@db:5432/restaurant
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+      CUSTOMER_APP_URL: ${PUBLIC_URL:-http://localhost:5000}
+      CORS_ORIGINS: ${PUBLIC_URL:-http://localhost:5000}
+      RESTAURANT_TZ: ${RESTAURANT_TZ:-Asia/Kathmandu}
+      MEDIA_DIR: media
+    ports:
+      - "8000:8000"
+    volumes:
+      - media:/app/media
+      - ml_artifacts:/app/ml_artifacts
+
+  web:
+    image: nginx:alpine
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "5000:80"
+    volumes:
+      # Output of: flutter build web --dart-define=API_BASE_URL=<where phones reach the API>
+      - ./frontend/restaurant_app/build/web:/usr/share/nginx/html:ro
+
+volumes:
+  pgdata:
+  media:
+  ml_artifacts:

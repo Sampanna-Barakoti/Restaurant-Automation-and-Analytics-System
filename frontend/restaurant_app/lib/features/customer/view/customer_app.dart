@@ -105,6 +105,7 @@ class _CustomerHomeState extends State<_CustomerHome> {
             BlocProvider.value(value: context.read<MenuCubit>()),
           ],
           child: CartPage(
+            suggest: context.read<CustomerCubit>().suggest,
             onSubmit: (cart) => context.read<CustomerCubit>().place(
               cart.toApiLines(),
               note: cart.note.trim().isEmpty ? null : cart.note.trim(),

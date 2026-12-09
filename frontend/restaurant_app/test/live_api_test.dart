@@ -9,6 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:restaurant_app/core/api/api_client.dart';
 import 'package:restaurant_app/core/api/live_updates.dart';
 import 'package:restaurant_app/features/admin/data/users_api.dart';
+import 'package:restaurant_app/features/analytics/data/analytics_api.dart';
+import 'package:restaurant_app/features/analytics/data/insights_api.dart';
 import 'package:restaurant_app/features/auth/data/auth_repository.dart';
 import 'package:restaurant_app/features/billing/data/billing_api.dart';
 import 'package:restaurant_app/features/customer/data/customer_api.dart';
@@ -407,5 +409,81 @@ void main() {
     expect(after.records - before.records, 2);
     final listed = await waste.list(from: DateTime.now(), to: DateTime.now());
     expect(listed.where((e) => e.id == spilled.id).single.note, 'Spilled');
+  }, skip: skip);
+
+  test('analytics: a paid order shows up in every report, scoped by dish', () async {
+    final admin = ApiClient(tokens: MemoryTokenStorage(), baseUrl: _url);
+    await AuthRepository(admin).login(_email, _password);
+    final tag = DateTime.now().millisecondsSinceEpoch;
+    final table = await TablesApi(admin).create(number: 4000 + tag % 999, capacity: 2);
+    final menu = MenuApi(admin);
+    final cat = await menu.saveCategory(data: {'name': 'Stats $tag'});
+    final dish = await menu.saveItem(
+      data: {'category_id': cat.id, 'name': 'Stats Dish $tag', 'price': '400.00', 'is_vegetarian': true},
+    );
+    final phone = CustomerApi(ApiClient(tokens: MemoryTokenStorage(), baseUrl: _url));
+    final visit = await phone.startVisit(table.qrUrl.split('/#/t/').last);
+    final o = await phone.placeOrder([
+      {'menu_item_id': dish.id, 'quantity': 2},
+    ]);
+    final orders = OrdersApi(admin), billing = BillingApi(admin);
+    await orders.accept(o.id);
+    await orders.startCooking(o.id);
+    await orders.ready(o.id);
+    await orders.served(o.id);
+    final bill = await billing.generate(visit.sessionId);
+    await billing.pay(bill.id, PaymentMethod.cash, bill.total);
+
+    final today = DateTime.now();
+    final r = await AnalyticsApi(admin)
+        .report(AnalyticsFilter(from: today, to: today, categoryId: cat.id, itemId: dish.id));
+    expect((r.summary.orders, r.summary.itemsSold, r.summary.revenue), (1, 2, 80000));
+    expect((r.summary.vegItems, r.summary.uncostedLines, r.summary.grossProfit), (2, 1, 80000)); // no recipe
+    expect(r.trend.single.revenue, 80000);
+    expect(r.dishes.single.name, 'Stats Dish $tag');
+    expect(r.categories.single.vegQuantity, 2);
+    expect(r.ingredients, isA<List<IngredientStats>>());
+  }, skip: skip);
+
+  test('insights: every model trains (or says why not) and its results parse', () async {
+    final admin = ApiClient(tokens: MemoryTokenStorage(), baseUrl: _url);
+    await AuthRepository(admin).login(_email, _password);
+    final api = InsightsApi(admin);
+    // The test database holds almost no orders, so the honest answer is "insufficient data", never a crash.
+    for (final run in [
+      await api.trainBasket(),
+      await api.trainSalesForecast(),
+      await api.trainIngredientForecast(),
+      await api.trainSegmentation(),
+    ]) {
+      expect(run.status, 'insufficient_data', reason: '${run.type}: ${run.notes}');
+      expect(run.notes, isNotEmpty);
+    }
+    expect((await api.basket()).rules, isEmpty);
+    expect((await api.salesForecast()).forecast, isEmpty);
+    expect((await api.ingredientForecast()).items, isEmpty);
+    final groups = await api.segmentation();
+    expect((groups.run, groups.lastAttempt?.status), (null, 'insufficient_data'));
+    await expectLater(
+      InsightsApi(ApiClient(tokens: MemoryTokenStorage(), baseUrl: _url)).basket(),
+      throwsA(isA<ApiException>()),
+    );
+  }, skip: skip);
+
+  test('recommendations: customer and staff endpoints answer with the right credentials', () async {
+    final admin = ApiClient(tokens: MemoryTokenStorage(), baseUrl: _url);
+    await AuthRepository(admin).login(_email, _password);
+    final tag = DateTime.now().millisecondsSinceEpoch;
+    final table = await TablesApi(admin).create(number: 3000 + tag % 999, capacity: 2);
+    final cat = await MenuApi(admin).saveCategory(data: {'name': 'Rec $tag'});
+    final dish = await MenuApi(admin).saveItem(
+        data: {'category_id': cat.id, 'name': 'Rec Dish $tag', 'price': '100.00', 'is_vegetarian': true});
+    final phone = CustomerApi(ApiClient(tokens: MemoryTokenStorage(), baseUrl: _url));
+    await phone.startVisit(table.qrUrl.split('/#/t/').last);
+    // A brand-new dish has no rules, so nothing is suggested; the point is that both calls succeed.
+    expect(await phone.recommendations([dish.id]), isEmpty);
+    expect(await OrdersApi(admin).recommendations([dish.id]), isEmpty);
+    await expectLater(CustomerApi(ApiClient(tokens: MemoryTokenStorage(), baseUrl: _url)).recommendations([dish.id]),
+        throwsA(isA<ApiException>()));
   }, skip: skip);
 }

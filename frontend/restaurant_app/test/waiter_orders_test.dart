@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:restaurant_app/features/orders/bloc/orders_cubit.dart';
 import 'package:restaurant_app/features/orders/data/order.dart';
 import 'package:restaurant_app/features/orders/data/orders_api.dart';
+import 'package:restaurant_app/features/recommendations/data/suggestion.dart';
 import 'package:restaurant_app/features/orders/view/orders_screen.dart';
 
 import 'customer_test.dart' show order;
@@ -14,6 +15,9 @@ class FakeOrdersApi implements OrdersApi {
   FakeOrdersApi(this.store);
   List<Order> store;
   final calls = <String>[];
+
+  @override
+  Future<List<Suggestion>> recommendations(List<int> itemIds) async => const [];
 
   Order _set(int id, OrderStatus s, {String? reason}) {
     final o = store.firstWhere((x) => x.id == id);

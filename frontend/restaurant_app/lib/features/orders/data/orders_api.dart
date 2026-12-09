@@ -1,4 +1,5 @@
 import '../../../core/api/api_client.dart';
+import '../../recommendations/data/suggestion.dart';
 import 'order.dart';
 
 /// Staff (waiter / kitchen / admin) order endpoints.
@@ -24,6 +25,11 @@ class OrdersApi {
         final res = await _api.dio.get<List<dynamic>>('/orders',
             queryParameters: {if (statuses != null) 'status': [for (final s in statuses) s.name]});
         return res.data!.map((j) => Order.fromJson(j as Map<String, dynamic>)).toList();
+      });
+
+  Future<List<Suggestion>> recommendations(List<int> itemIds) => _call(() async {
+        final res = await _api.dio.get<List<dynamic>>('/recommendations', queryParameters: {'items': itemIds});
+        return [for (final j in res.data!) Suggestion.fromJson(j as Map<String, dynamic>)];
       });
 
   Future<Order> place(int tableId, List<Map<String, dynamic>> lines, {String? note}) =>

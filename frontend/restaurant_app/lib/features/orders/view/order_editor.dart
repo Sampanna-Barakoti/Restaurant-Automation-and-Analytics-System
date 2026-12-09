@@ -8,17 +8,26 @@ import '../../customer/view/cart_page.dart';
 import '../../customer/view/customer_menu_page.dart';
 import '../../menu/bloc/menu_cubit.dart';
 import '../../menu/data/menu_api.dart';
+import '../../recommendations/data/suggestion.dart';
 import '../data/order.dart';
 
 /// Waiter picks dishes for a table (new order) or changes an order before cooking.
 /// Reuses the customer menu and cart. Returns true when the order was sent.
 class OrderEditorPage extends StatelessWidget {
-  const OrderEditorPage({super.key, required this.title, required this.onSubmit, this.editing, this.menuApi});
+  const OrderEditorPage({
+    super.key,
+    required this.title,
+    required this.onSubmit,
+    this.editing,
+    this.menuApi,
+    this.suggest,
+  });
 
   final String title;
   final Future<void> Function(CartState cart) onSubmit;
   final Order? editing;
   final MenuApi? menuApi; // injectable for tests
+  final SuggestFn? suggest;
 
   @override
   Widget build(BuildContext context) {
@@ -67,6 +76,7 @@ class OrderEditorPage extends StatelessWidget {
         child: CartPage(
           title: title,
           onSubmit: onSubmit,
+          suggest: suggest,
           submitLabel: editing == null ? 'Send to kitchen' : 'Save changes',
           confirmMessage: editing == null
               ? 'This order goes straight to the kitchen.'

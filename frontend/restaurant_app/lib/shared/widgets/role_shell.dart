@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../features/auth/bloc/auth_bloc.dart';
 import '../models/user.dart';
+import 'demo_banner.dart';
 
 class ShellDestination {
   const ShellDestination(this.label, this.icon);
@@ -37,6 +40,7 @@ class RoleShell extends StatelessWidget {
     final user = state is Authenticated ? state.user : null;
     final wide = MediaQuery.sizeOf(context).width >= wideBreakpoint;
     final hasNav = destinations.length >= 2;
+    final body = Column(children: [const DemoBanner(), Expanded(child: this.body)]);
 
     return Scaffold(
       appBar: AppBar(
@@ -61,15 +65,40 @@ class RoleShell extends StatelessWidget {
               Expanded(child: body),
             ])
           : body,
-      bottomNavigationBar: hasNav && !wide
-          ? NavigationBar(
-              selectedIndex: selectedIndex,
-              onDestinationSelected: onDestinationSelected,
-              destinations: [
-                for (final d in destinations) NavigationDestination(icon: Icon(d.icon), label: d.label),
-              ],
-            )
-          : null,
+      bottomNavigationBar: hasNav && !wide ? _bottomBar(context) : null,
+    );
+  }
+
+  /// Phones fit about five tabs; past that the first four stay and the rest go under "More".
+  static const _maxTabs = 5;
+
+  Widget _bottomBar(BuildContext context) {
+    final overflow = destinations.length > _maxTabs;
+    final shown = overflow ? destinations.take(_maxTabs - 1).toList() : destinations;
+    return NavigationBar(
+      selectedIndex: math.min(selectedIndex, shown.length),
+      onDestinationSelected: (i) async {
+        if (i < shown.length) return onDestinationSelected?.call(i);
+        final picked = await showModalBottomSheet<int>(
+          context: context,
+          builder: (sheet) => SafeArea(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              for (var j = shown.length; j < destinations.length; j++)
+                ListTile(
+                  leading: Icon(destinations[j].icon),
+                  title: Text(destinations[j].label),
+                  selected: j == selectedIndex,
+                  onTap: () => Navigator.pop(sheet, j),
+                ),
+            ]),
+          ),
+        );
+        if (picked != null) onDestinationSelected?.call(picked);
+      },
+      destinations: [
+        for (final d in shown) NavigationDestination(icon: Icon(d.icon), label: d.label),
+        if (overflow) const NavigationDestination(icon: Icon(Icons.more_horiz), label: 'More'),
+      ],
     );
   }
 }

@@ -1,3 +1,4 @@
+from sqlalchemy import make_url
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,9 +19,15 @@ class Settings(BaseSettings):
     customer_app_url: str = "http://localhost:5000"
 
     media_dir: str = "media"
+    ml_dir: str = "ml_artifacts"  # fitted models (joblib)
     # Day boundaries for reports and date filters (an IANA zone name).
     restaurant_tz: str = "Asia/Kathmandu"
     log_level: str = "INFO"
+
+    @property
+    def data_source(self) -> str:
+        """'demo' when connected to a seeded demo database (name ends in _demo); results are labelled with it."""
+        return "demo" if (make_url(self.database_url).database or "").endswith("_demo") else "real"
 
     @property
     def cors_origin_list(self) -> list[str]:

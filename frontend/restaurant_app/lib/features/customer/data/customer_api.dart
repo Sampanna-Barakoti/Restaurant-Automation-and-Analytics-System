@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import '../../../core/api/api_client.dart';
 import '../../orders/data/order.dart';
+import '../../recommendations/data/suggestion.dart';
 
 class CustomerVisit {
   const CustomerVisit({required this.token, required this.sessionId, required this.tableNumber});
@@ -49,6 +50,12 @@ class CustomerApi {
         final res = await _api.dio.post<Map<String, dynamic>>('/customer/orders',
             data: {'items': lines, 'special_instructions': note}, options: _auth);
         return Order.fromJson(res.data!);
+      });
+
+  Future<List<Suggestion>> recommendations(List<int> itemIds) => _call(() async {
+        final res = await _api.dio.get<List<dynamic>>('/customer/recommendations',
+            queryParameters: {'items': itemIds}, options: _auth);
+        return [for (final j in res.data!) Suggestion.fromJson(j as Map<String, dynamic>)];
       });
 
   Future<Order> cancel(int orderId) => _call(() async {

@@ -7,6 +7,7 @@ import '../../../core/api/api_client.dart';
 import '../../../core/api/live_updates.dart';
 import '../../../shared/models/load_status.dart';
 import '../data/order.dart';
+import '../../recommendations/data/suggestion.dart';
 import '../data/orders_api.dart';
 
 class OrdersState extends Equatable {
@@ -82,6 +83,8 @@ class OrdersCubit extends Cubit<OrdersState> {
   Future<void> served(int id) async => _put(await api.served(id));
   Future<void> startCooking(int id) async => _put(await api.startCooking(id));
   Future<void> ready(int id) async => _put(await api.ready(id));
+  Future<List<Suggestion>> suggest(List<int> itemIds) => api.recommendations(itemIds);
+
   Future<void> editItems(int id, List<Map<String, dynamic>> lines) async => _put(await api.editItems(id, lines));
   Future<Order> place(int tableId, List<Map<String, dynamic>> lines, {String? note}) async {
     final o = await api.place(tableId, lines, note: note);

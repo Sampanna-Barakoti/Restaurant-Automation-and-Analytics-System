@@ -42,6 +42,7 @@ class OrdersScreen extends StatelessWidget {
       builder: (_) => OrderEditorPage(
         title: 'New order · Table ${table.number}',
         menuApi: menuApi,
+        suggest: cubit.suggest,
         onSubmit: (cart) => cubit.place(table.id, cart.toApiLines(),
             note: cart.note.trim().isEmpty ? null : cart.note.trim()),
       ),
@@ -193,6 +194,7 @@ class _WaiterOrderCard extends StatelessWidget {
                     title: 'Edit order #${o.id} · Table ${o.tableNumber}',
                     editing: o,
                     menuApi: menuApi,
+                    suggest: cubit.suggest,
                     onSubmit: (cart) => cubit.editItems(o.id, cart.toApiLines()),
                   ),
                 )),

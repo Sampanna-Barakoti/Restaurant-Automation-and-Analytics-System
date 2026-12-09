@@ -10,6 +10,7 @@ from app.modules.analytics.router import router as analytics_router
 from app.modules.auth.router import router as auth_router
 from app.modules.inventory.router import router as inventory_router
 from app.modules.menu.router import router as menu_router
+from app.modules.ml.router import router as ml_router
 from app.modules.orders.customer_router import router as customer_orders_router
 from app.modules.orders.router import router as orders_router
 from app.modules.realtime.router import router as realtime_router
@@ -40,6 +41,14 @@ app.add_middleware(
 )
 
 api = APIRouter(prefix="/api/v1")
+
+
+@api.get("/meta")
+def meta():
+    """Public: lets every app show a DEMO DATA banner when the server runs on the demo database."""
+    return {"data_source": settings.data_source}
+
+
 api.include_router(auth_router)
 api.include_router(users_router)
 api.include_router(tables_router)
@@ -54,6 +63,7 @@ api.include_router(stock_router)
 api.include_router(purchasing_router)
 api.include_router(waste_router)
 api.include_router(analytics_router)
+api.include_router(ml_router)
 app.include_router(api)
 
 Path(settings.media_dir).mkdir(exist_ok=True)

@@ -5,9 +5,11 @@ import 'package:intl/intl.dart';
 class Money {
   static final _format = NumberFormat.currency(locale: 'en_IN', symbol: 'Rs. ', decimalDigits: 2);
 
-  /// Parses a non-negative API decimal string such as "150.50" without going through floating point.
+  /// Parses an API decimal string such as "150.50" (or "-12.30") without going through floating point.
   static int parsePaisa(String value) {
-    final parts = value.trim().split('.');
+    final v = value.trim();
+    if (v.startsWith('-')) return -parsePaisa(v.substring(1));
+    final parts = v.split('.');
     final frac = parts.length > 1 ? '${parts[1]}00'.substring(0, 2) : '00';
     return int.parse(parts[0]) * 100 + int.parse(frac);
   }

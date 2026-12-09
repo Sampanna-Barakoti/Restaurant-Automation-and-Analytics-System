@@ -5,6 +5,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/admin/bloc/users_cubit.dart';
+import '../../features/analytics/data/analytics_api.dart';
+import '../../features/analytics/data/insights_api.dart';
+import '../../features/analytics/view/analytics_home.dart';
 import '../../features/admin/data/users_api.dart';
 import '../../features/admin/view/settings_screen.dart';
 import '../../features/admin/view/staff_screen.dart';
@@ -39,6 +42,7 @@ const _adminSections = [
   (path: '/admin/tables', dest: ShellDestination('Tables', Icons.table_restaurant_outlined)),
   (path: '/admin/menu', dest: ShellDestination('Menu', Icons.restaurant_menu)),
   (path: '/admin/inventory', dest: ShellDestination('Inventory', Icons.kitchen_outlined)),
+  (path: '/admin/analytics', dest: ShellDestination('Analytics', Icons.insights_outlined)),
   (path: '/admin/bills', dest: ShellDestination('Bills', Icons.receipt_long)),
   (path: '/admin/staff', dest: ShellDestination('Staff', Icons.people_outline)),
   (path: '/admin/settings', dest: ShellDestination('Settings', Icons.settings_outlined)),
@@ -104,6 +108,14 @@ GoRouter buildRouter(AuthBloc auth) {
             ),
           ),
           GoRoute(path: '/admin/inventory', builder: (_, _) => const InventoryScreen()),
+          GoRoute(
+            path: '/admin/analytics',
+            builder: (c, _) => AnalyticsHome(
+              api: AnalyticsApi(c.read<ApiClient>()),
+              menu: MenuApi(c.read<ApiClient>()),
+              insights: InsightsApi(c.read<ApiClient>()),
+            ),
+          ),
           GoRoute(path: '/admin/bills', builder: (c, _) => BillsScreen(api: BillingApi(c.read<ApiClient>()))),
           GoRoute(path: '/admin/settings', builder: (c, _) => SettingsScreen(api: BillingApi(c.read<ApiClient>()))),
           GoRoute(

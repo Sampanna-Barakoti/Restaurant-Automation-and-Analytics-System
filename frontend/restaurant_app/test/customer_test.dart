@@ -8,6 +8,7 @@ import 'package:restaurant_app/features/customer/data/customer_api.dart';
 import 'package:restaurant_app/features/customer/view/customer_app.dart';
 import 'package:restaurant_app/features/menu/data/menu_api.dart';
 import 'package:restaurant_app/features/orders/data/order.dart';
+import 'package:restaurant_app/features/recommendations/data/suggestion.dart';
 import 'package:restaurant_app/shared/models/load_status.dart';
 
 import 'fakes.dart';
@@ -42,6 +43,9 @@ Order order(int id, OrderStatus status, List<(MenuItem, int)> lines, {String? re
 
 class FakeCustomerApi implements CustomerApi {
   final store = <Order>[];
+  final suggestionsAsked = <List<int>>[];
+  var suggestions = <Suggestion>[];
+  bool failSuggest = false;
   final placed = <List<Map<String, dynamic>>>[];
   String? failPlaceWith;
   bool badQr = false;
@@ -57,6 +61,13 @@ class FakeCustomerApi implements CustomerApi {
 
   @override
   Future<List<Order>> orders() async => List.of(store);
+
+  @override
+  Future<List<Suggestion>> recommendations(List<int> itemIds) async {
+    suggestionsAsked.add(itemIds);
+    if (failSuggest) throw ApiException('model offline', statusCode: 500);
+    return [for (final s in suggestions) if (!itemIds.contains(s.menuItemId)) s];
+  }
 
   @override
   Future<Order> placeOrder(List<Map<String, dynamic>> lines, {String? note}) async {
@@ -116,6 +127,15 @@ void main() {
     });
   });
 
+  test('a suggestion parses the backend response', () {
+    final s = Suggestion.fromJson({
+      'menu_item_id': 7, 'name': 'Coke', 'price': '90.00', 'is_vegetarian': true, 'image_url': null,
+      'because': ['Chicken Momo'], 'confidence': 0.53, 'lift': 1.48,
+    });
+    expect((s.menuItemId, s.name, s.pricePaisa), (7, 'Coke', 9000));
+    expect(s.because, ['Chicken Momo']);
+  });
+
   test('CustomerCubit reports a bad QR code', () async {
     final cubit = CustomerCubit(FakeCustomerApi()..badQr = true, 'nope');
     await cubit.start();
@@ -170,6 +190,38 @@ void main() {
 
     expect(find.text('Sold out: Chicken Momo'), findsOneWidget);
     expect(find.text('Your order'), findsOneWidget); // still on the cart
+    expect(find.text('Place order'), findsOneWidget);
+  });
+
+  testWidgets('cart suggests dishes that go well and adds one on tap', (tester) async {
+    final api = FakeCustomerApi()
+      ..suggestions = [
+        const Suggestion(menuItemId: 3, name: 'Mango Lassi', pricePaisa: 15050, because: ['Chicken Momo'])
+      ];
+    await pumpCustomer(tester, api);
+    await tester.tap(find.bySemanticsLabel('Add Chicken Momo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('View order'));
+    await tester.pumpAndSettle();
+
+    expect(api.suggestionsAsked.last, [momo.id]);
+    expect(find.text('Goes well with'), findsOneWidget);
+    await tester.tap(find.text('Mango Lassi · Rs. 150.50'));
+    await tester.pumpAndSettle();
+    expect(api.suggestionsAsked.last, [momo.id, lassi.id]); // asked again for the new cart
+    expect(find.text('Mango Lassi'), findsOneWidget); // now a cart line
+    expect(find.text('Goes well with'), findsNothing); // nothing left to suggest
+    expect(find.text('Rs. 400.50'), findsWidgets); // subtotal: 250 + 150.50
+  });
+
+  testWidgets('a failing recommendation service never breaks the cart', (tester) async {
+    final api = FakeCustomerApi()..failSuggest = true;
+    await pumpCustomer(tester, api);
+    await tester.tap(find.bySemanticsLabel('Add Chicken Momo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('View order'));
+    await tester.pumpAndSettle();
+    expect(find.text('Goes well with'), findsNothing);
     expect(find.text('Place order'), findsOneWidget);
   });
 }

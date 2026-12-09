@@ -7,6 +7,7 @@ import '../../../core/api/api_client.dart';
 import '../../../core/api/live_updates.dart';
 import '../../../shared/models/load_status.dart';
 import '../../orders/data/order.dart';
+import '../../recommendations/data/suggestion.dart';
 import '../data/customer_api.dart';
 
 class CustomerState extends Equatable {
@@ -111,6 +112,8 @@ class CustomerCubit extends Cubit<CustomerState> {
     emit(CustomerState(status: LoadStatus.ready, visit: state.visit, orders: [order, ...state.orders]));
     return order;
   }
+
+  Future<List<Suggestion>> suggest(List<int> itemIds) => _api.recommendations(itemIds);
 
   Future<void> cancel(int orderId) async {
     final order = await _api.cancel(orderId);

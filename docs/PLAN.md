@@ -1,6 +1,6 @@
 # Restaurant Automation & Analytics System — Architecture and Development Plan
 
-Status: **Phase 4 complete (4.1–4.10); 5.1 analytics API done.** Next: 5.2, Flutter analytics dashboard.
+Status: **Phase 5 and Phase 6 complete** (demo database, market basket analysis, forecasting, segmentation, Insights screen). Phase 7 integration tests added. Phase 8 finalisation done (Docker files untested: Docker is not installed here).
 
 ---
 
@@ -258,11 +258,11 @@ Interactive API docs are generated automatically at `/docs`. A Postman collectio
 - **Bill maths** (rounded half-up to the paisa at each step): base = subtotal − discount; service charge = base × service %; VAT = (base + service charge) × VAT %; total = base + service charge + VAT. Only served orders are billed. New orders are refused while a bill is part-paid.
 - **Gross profit** = revenue − ingredient cost (the actual FEFO batch cost). **Net profit is not reported**, because operating expenses are not recorded.
 - **Market basket analysis** uses mlxtend Apriori on completed orders, one basket per order. It returns support, confidence and lift. Below a minimum number of multi-item orders (default 100), the API returns `insufficient_data` instead of rules.
-- **Sales forecasting** compares scikit-learn regression on lag, rolling and calendar features against a seasonal-naive baseline. It uses a **time-based train/test split**, so no data is shuffled across time, and reports MAE and RMSE on the held-out recent period. A model must beat the baseline before it is shown as useful.
+- **Sales forecasting** (7 days ahead) compares scikit-learn regression on lag, rolling and calendar features against a seasonal-naive baseline. All features are at least 7 days old, so every forecast day is predicted from real data and the hold-out test measures exactly what is forecast; a 14-day horizon would feed predictions back in as inputs and could not be tested honestly the same way. It uses a **time-based train/test split**, so no data is shuffled across time, and reports MAE and RMSE on the held-out recent period. A model must beat the baseline before it is shown as useful.
 - **Ingredient demand forecasting** predicts per-item daily demand, then multiplies by recipe quantities and converts to base units.
 - **Customer segmentation** uses KMeans with silhouette score. Customers are anonymous, so this clusters **dining sessions** (spend, item count, time of day, veg share), not people. This limitation will be stated in the UI and the report.
 - **Model records:** every training run writes `ml_model_runs` with version, date range, sample count, metrics, parameters, `data_source` (`real`/`demo`) and the artifact path. Models are saved with joblib. Retraining is an admin button.
-- **Demo mode:** a seeding script generates synthetic history into a **separate database** (`restaurant_demo`), selected by `DATABASE_URL`. The production database never contains fake rows, and every result from the demo database is labelled **DEMO DATA** in the API and the UI.
+- **Demo mode:** `python -m scripts.seed_demo [--days 180] [--reset]` generates synthetic history into a **separate database** (`DEMO_DATABASE_URL`, default: the `DATABASE_URL` name plus `_demo`; any other name is refused), selected by `DATABASE_URL`. Orders, cooking, stock, bills and waste go through the real services; only timestamps are moved onto a simulated clock, with a fixed random seed. Demo staff get unknown random passwords; create an admin with `python -m app.create_admin`. `GET /api/v1/meta` reports `data_source`, and staff screens show a DEMO DATA strip. The production database never contains fake rows, and every result from the demo database is labelled **DEMO DATA** in the API and the UI.
 
 ---
 
@@ -273,7 +273,7 @@ Interactive API docs are generated automatically at `/docs`. A Postman collectio
 | `pyjwt` | Creating and checking JWTs | python-jose (unmaintained) |
 | `pwdlib[argon2]` | Password hashing. FastAPI's docs now recommend it | passlib (unmaintained) |
 | `python-multipart` | Image upload and the login form | Required by FastAPI for forms |
-| `pandas`, `numpy`, `scikit-learn`, `mlxtend`, `matplotlib`, `joblib` | ML (already in your list; joblib comes with scikit-learn) | — |
+| `pandas`, `numpy`, `scikit-learn`, `mlxtend`, `matplotlib`, `joblib` | ML (already in your list; joblib comes with scikit-learn; matplotlib arrived as a mlxtend dependency and is not used yet) | — |
 | `pytest`, `httpx` | Backend tests | — |
 | Flutter: `flutter_bloc`, `equatable`, `go_router`, `dio`, `fl_chart`, `mobile_scanner`, `qr_flutter`, `flutter_secure_storage` | Your list (`equatable` makes BLoC state comparison simple) | — |
 | Flutter: `web_socket_channel` | WebSocket client for live order status | — |
@@ -350,9 +350,21 @@ Dependencies between modules: auth → users/tables → menu → ingredients/rec
   - [x] 4.8 billing: bill generation and refresh, admin-only discounts, split payments, admin-only refunds (money only), settlement closes the visit and completes the orders, `bill.updated` pushed live; Flutter bill screen (from the table sheet) with cash change calculator, admin Bills (by day) and Settings sections; the customer phone shows "thank you" after payment instead of reopening the table
   - [x] 4.9 inventory ledger: `app/modules/inventory/ledger.py` is the only code that moves stock; FEFO deduction at Start cooking (idempotent via `stock_deducted_at`, row locks, 409 on shortage), cancel-after-cooking reclassified as waste with a `waste_records` row, ordering-time availability check, suppliers, purchase orders (draft → ordered → received), adjustments, alerts, `stock.low` push; tests assert `current_stock == SUM(movements) == SUM(batch remaining)`; Flutter admin Inventory (Stock with alerts, ingredient batches and ledger, adjust stock; Purchases; Suppliers)
   - [x] 4.10 waste: waste recording through the ledger (FEFO or a chosen batch, costed at batch prices), dish waste expands the recipe, list and summary; Flutter Waste tab under Inventory (with cost summary), kitchen Waste section, one-tap write-off of expired batches
-- [ ] Phase 5: analytics
+- [x] Phase 5: analytics
   - [x] 5.1 analytics API: summary (revenue, ingredient cost, gross profit, margin, veg/non-veg, discounts, refunds, waste), trend with empty periods filled, dish ranking with profit, categories, ingredient usage and waste; restaurant time zone for all date filters
-  - [ ] 5.2 Flutter analytics dashboard (fl_chart)
+  - [x] 5.2 Flutter Analytics section: date presets and custom range, category and dish filters, KPI cards, sales and gross-profit line chart (fl_chart), most and least ordered dishes, veg/non-veg split, category, profitability and ingredient tables; phone navigation moves sections past four under "More"
 - [ ] Phase 6: market basket analysis · forecasting · ingredient demand · segmentation · recommendations
-- [ ] Phase 7: integration and testing
-- [ ] Phase 8: finalization, Docker, documentation, report
+  - [x] 6.1 demo database seeder (180 days through the real order, ledger, billing and waste code), `/meta` data source, DEMO DATA strip
+  - [x] 6.2 market basket analysis: Apriori (mlxtend) over completed orders, `ml_model_runs` record per run (success / insufficient_data / failed), rules in `association_rules`, admin `POST /ml/basket/train`, `GET /ml/basket`, `GET /ml/runs`; `GET /recommendations` (staff) and `GET /customer/recommendations` rank rules matching the cart; Flutter cart and waiter editor show "Goes well with" chips
+  - [x] 6.3 forecasting: 7-day sales forecast and per-ingredient demand (dish demand x recipes, units converted), random forest vs a same-weekday-last-week baseline on a 28-day time-based hold-out, baseline used unless the model's MAE is strictly lower, range from test errors, joblib artifact, needs 84 days of history; admin `POST /ml/{sales,ingredient}-forecast/train`, `GET /ml/sales-forecast`, `GET /ml/ingredient-forecast` (reorder list: first day each ingredient runs short)
+  - [x] 6.4 segmentation: KMeans over paid dining visits (spend, portions, hour opened, veg share, minutes at table), standardised, k = 2..6 by silhouette (scored on a 2,000-visit sample), groups named from their dominant time slot and how their averages compare with all visits, silhouette verdict (clear / moderate / weak) stored with the run, profiles in `ml_model_runs.metrics`, joblib artifact, needs 50 paid visits; admin `POST /ml/segmentation/train`, `GET /ml/segmentation`; pandas, scikit-learn and mlxtend are imported only when a model trains, so the API starts fast
+  - [x] 6.5 Insights tab: Analytics now has Dashboard and Insights tabs. Insights shows, per model (sales forecast, ingredient demand, dishes ordered together, visit groups): the latest run with its DEMO DATA label, training time and sample count, the method and error against the baseline, a Train / Retrain button (5-minute timeout), and the results (forecast chart with likely range, shortage-first ingredient table that says open purchase orders are not counted, basket rules with plain-language definitions, visit groups with the weak-structure warning and "visits, not people" note). A failed or insufficient-data attempt is shown beside the results still in use. Client: `insights_api.dart`; tests: `insights_test.dart` plus a live test
+- [x] Phase 7: integration and testing
+  - [x] 7.1 role-access matrix (`backend/tests/test_access_matrix.py`): every route x anonymous / customer / waiter / kitchen / admin against a policy written from section 7, plus a check that no route lacks a policy entry; every order move (accept, reject, cancel, start, ready, served) tried by each role from the right status; out-of-order moves refused; customers cannot touch another table's orders
+  - [x] 7.2 end-to-end evening (`backend/tests/test_end_to_end.py`): QR scan, order, accept, cook (FEFO stock deduction), serve, reject and cancel leaving no trace, bill maths, admin-only discount, split payment, visit closing, waste, analytics matching the evening to the paisa, ML models reporting insufficient data; live WebSocket feeds to the waiter and the customer throughout. The Flutter live tests (13) cover the same API from the app's own client
+- [x] Phase 8: finalization
+  - [x] secret scan: only `backend/.env.example` has ever been tracked, no credentials in tracked files
+  - [x] fresh-clone check: a clean export of the repository, a new virtualenv from `requirements.txt`, 252/252 tests pass
+  - [x] `backend/Dockerfile` (migrations on start, one worker, non-root), `backend/.dockerignore`, `docker-compose.yml` (PostgreSQL, API, nginx serving the Flutter web build), root `.env.example`. **Not run: Docker is not installed on the development machine**
+  - [x] `README.md`, `docs/SETUP.md`, `docs/FINAL_REPORT.md`
+  - [x] matplotlib stays: mlxtend requires it
