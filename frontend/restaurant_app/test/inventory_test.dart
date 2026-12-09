@@ -46,6 +46,28 @@ class FakeInventoryApi implements InventoryApi {
     return const Recipe(menuItemId: 5, menuItemName: 'Chicken Burger', pricePaisa: 40000, lines: []);
   }
 
+  final adjustments = <String>[];
+  StockAlerts alertsResult = const StockAlerts(lowStock: [], expiring: []);
+  List<StockBatch> batchStore = const [];
+
+  @override
+  Future<List<StockBatch>> batches(int ingredientId) async => batchStore;
+  @override
+  Future<List<StockMovement>> movements(int ingredientId) async => const [];
+  @override
+  Future<StockAlerts> alerts() async => alertsResult;
+  @override
+  Future<void> adjust(int ingredientId, String quantity, String unitCode, String reason, {String? note}) async {
+    adjustments.add('$ingredientId $quantity $unitCode $reason $note');
+    store = [
+      for (final i in store)
+        i.id == ingredientId
+            ? Ingredient(id: i.id, name: i.name, baseUnit: i.baseUnit, minStockLevel: i.minStockLevel,
+                currentStock: '${double.parse(i.currentStock) + double.parse(quantity) * (unitCode == 'kg' ? 1000 : 1)}')
+            : i,
+    ];
+  }
+
   @override
   Future<Ingredient> saveIngredient({int? id, required Map<String, dynamic> data}) async {
     savedIngredients.add(data);

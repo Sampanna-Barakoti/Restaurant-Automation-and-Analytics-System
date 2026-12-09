@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.modules.billing.models import Bill
+from app.modules.inventory import ledger
 from app.modules.menu.models import MenuCategory, MenuItem
 from app.modules.orders.models import Order, OrderItem, OrderSource, OrderStatus, OrderStatusHistory
 from app.modules.orders.schemas import OrderLineIn, OrderLineOut, OrderOut
@@ -56,6 +57,11 @@ def transition(
         )
     if role not in allowed:
         raise HTTPException(status.HTTP_403_FORBIDDEN, f"A {role.value} cannot mark an order as {to.value}")
+    # Stock moves with the status, in the same transaction (docs/PLAN.md section 5).
+    if to == S.PREPARING:
+        ledger.deduct_for_order(db, order, actor_id)  # 409 if an ingredient is short
+    elif to == S.CANCELLED:
+        ledger.waste_cooked_order(db, order, actor_id)  # no-op unless cooking had started
     db.add(OrderStatusHistory(
         order_id=order.id, from_status=order.status, to_status=to, changed_by_id=actor_id, note=note
     ))
@@ -105,6 +111,7 @@ def create_order(
     sold_out = [items[line.menu_item_id].name for line in lines if not items[line.menu_item_id].is_available]
     if sold_out:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Sold out: {', '.join(sold_out)}")
+    ledger.check_can_make(db, {line.menu_item_id: line.quantity for line in lines})
 
     order = Order(
         session_id=session_id,
@@ -146,6 +153,7 @@ def replace_items(db: Session, order: Order, lines: list[OrderLineIn], *, actor_
     ]
     if sold_out:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Sold out: {', '.join(sold_out)}")
+    ledger.check_can_make(db, {line.menu_item_id: line.quantity for line in lines})
 
     def summary(pairs) -> str:
         return ", ".join(f"{q}x {name}" for name, q in pairs)

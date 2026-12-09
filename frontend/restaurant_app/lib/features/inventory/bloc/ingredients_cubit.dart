@@ -47,6 +47,7 @@ class IngredientsCubit extends Cubit<IngredientsState> {
   IngredientsCubit(this._api) : super(const IngredientsState());
 
   final InventoryApi _api;
+  InventoryApi get api => _api;
 
   Future<void> load() async {
     try {

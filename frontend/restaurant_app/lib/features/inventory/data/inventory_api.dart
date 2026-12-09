@@ -133,6 +133,97 @@ int? _paisa(Object? v) {
   return s.startsWith('-') ? -Money.parsePaisa(s.substring(1)) : Money.parsePaisa(s);
 }
 
+class StockBatch extends Equatable {
+  const StockBatch({
+    required this.id,
+    required this.ingredientId,
+    required this.ingredientName,
+    required this.baseUnit,
+    required this.receivedQty,
+    required this.remainingQty,
+    required this.unitCost,
+    required this.receivedAt,
+    this.expiryDate,
+  });
+
+  final int id, ingredientId;
+  final String ingredientName, baseUnit, receivedQty, remainingQty, unitCost;
+  final DateTime receivedAt;
+  final DateTime? expiryDate; // date only
+
+  /// Negative once expired; null when the batch has no expiry date.
+  int? daysLeft(DateTime today) => expiryDate?.difference(DateTime(today.year, today.month, today.day)).inDays;
+
+  factory StockBatch.fromJson(Map<String, dynamic> j) => StockBatch(
+        id: j['id'] as int,
+        ingredientId: j['ingredient_id'] as int,
+        ingredientName: j['ingredient_name'] as String,
+        baseUnit: j['base_unit'] as String,
+        receivedQty: j['received_qty'] as String,
+        remainingQty: j['remaining_qty'] as String,
+        unitCost: j['unit_cost'] as String,
+        receivedAt: DateTime.parse(j['received_at'] as String).toLocal(),
+        expiryDate: j['expiry_date'] == null ? null : DateTime.parse(j['expiry_date'] as String),
+      );
+
+  @override
+  List<Object?> get props => [id, remainingQty];
+}
+
+class StockMovement extends Equatable {
+  const StockMovement({
+    required this.id,
+    required this.type,
+    required this.quantity,
+    required this.baseUnit,
+    required this.unitCost,
+    required this.at,
+    this.note,
+    this.by,
+  });
+
+  final int id;
+  final String type; // purchase | consumption | waste | adjustment | reversal
+  final String quantity; // signed, base unit
+  final String baseUnit, unitCost;
+  final DateTime at;
+  final String? note, by;
+
+  factory StockMovement.fromJson(Map<String, dynamic> j) => StockMovement(
+        id: j['id'] as int,
+        type: j['movement_type'] as String,
+        quantity: j['quantity'] as String,
+        baseUnit: j['base_unit'] as String,
+        unitCost: j['unit_cost'] as String,
+        at: DateTime.parse(j['created_at'] as String).toLocal(),
+        note: j['note'] as String?,
+        by: j['created_by_name'] as String?,
+      );
+
+  @override
+  List<Object?> get props => [id];
+}
+
+class StockAlerts extends Equatable {
+  const StockAlerts({required this.lowStock, required this.expiring});
+  final List<({int id, String name, String stock, String unit})> lowStock;
+  final List<StockBatch> expiring;
+
+  bool get isEmpty => lowStock.isEmpty && expiring.isEmpty;
+
+  factory StockAlerts.fromJson(Map<String, dynamic> j) => StockAlerts(
+        lowStock: [
+          for (final i in (j['low_stock'] as List).cast<Map<String, dynamic>>())
+            (id: i['id'] as int, name: i['name'] as String, stock: i['current_stock'] as String,
+                unit: i['base_unit'] as String),
+        ],
+        expiring: [for (final b in j['expiring'] as List) StockBatch.fromJson(b as Map<String, dynamic>)],
+      );
+
+  @override
+  List<Object?> get props => [lowStock, expiring];
+}
+
 class InventoryApi {
   InventoryApi(this._api);
   final ApiClient _api;
@@ -173,5 +264,30 @@ class InventoryApi {
         final res = await _api.dio
             .put<Map<String, dynamic>>('/menu/items/$menuItemId/recipe', data: {'lines': lines});
         return Recipe.fromJson(res.data!);
+      });
+  Future<List<StockBatch>> batches(int ingredientId) => _call(() async {
+        final res = await _api.dio.get<List<dynamic>>('/inventory/batches', queryParameters: {'ingredient_id': ingredientId});
+        return res.data!.map((j) => StockBatch.fromJson(j as Map<String, dynamic>)).toList();
+      });
+
+  Future<List<StockMovement>> movements(int ingredientId) => _call(() async {
+        final res =
+            await _api.dio.get<List<dynamic>>('/inventory/movements', queryParameters: {'ingredient_id': ingredientId});
+        return res.data!.map((j) => StockMovement.fromJson(j as Map<String, dynamic>)).toList();
+      });
+
+  /// Stock count correction. [quantity] is signed: "+0.5" found, "-200" missing.
+  Future<void> adjust(int ingredientId, String quantity, String unitCode, String reason, {String? note}) =>
+      _call(() => _api.dio.post<dynamic>('/inventory/adjustments', data: {
+            'ingredient_id': ingredientId,
+            'quantity': quantity,
+            'unit_code': unitCode,
+            'reason': reason,
+            'note': note,
+          }));
+
+  Future<StockAlerts> alerts() => _call(() async {
+        final res = await _api.dio.get<Map<String, dynamic>>('/inventory/alerts');
+        return StockAlerts.fromJson(res.data!);
       });
 }

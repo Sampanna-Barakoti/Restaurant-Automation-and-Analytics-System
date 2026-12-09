@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../core/utils/money.dart';
 import '../../../core/utils/quantity.dart';
 import '../../../shared/models/load_status.dart';
 import '../../../shared/widgets/feedback.dart';
 import '../../../shared/widgets/state_views.dart';
 import '../bloc/ingredients_cubit.dart';
 import '../data/inventory_api.dart';
+import 'ingredient_detail_page.dart';
 
 /// Admin ingredient catalogue. Stock levels are read-only here: they change only through
 /// the stock ledger (purchases, consumption, waste, adjustments).
@@ -31,6 +31,7 @@ class IngredientsScreen extends StatelessWidget {
           }
           final items = state.visible;
           return Column(children: [
+            _AlertsBanner(api: cubit.api, refreshKey: state.ingredients),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
               child: Wrap(spacing: 12, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -66,7 +67,7 @@ class IngredientsScreen extends StatelessWidget {
                         separatorBuilder: (_, _) => const SizedBox(height: 8),
                         itemBuilder: (context, i) => _IngredientTile(
                           ingredient: items[i],
-                          onTap: () => _openForm(context, ingredient: items[i]),
+                          onTap: () => _openDetail(context, items[i]),
                         ),
                       ),
                     ),
@@ -77,11 +78,84 @@ class IngredientsScreen extends StatelessWidget {
     );
   }
 
-  void _openForm(BuildContext context, {Ingredient? ingredient}) => showDialog<void>(
+  Future<void> _openDetail(BuildContext context, Ingredient ingredient) async {
+    final cubit = context.read<IngredientsCubit>();
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (page) => IngredientDetailPage(
+        api: cubit.api,
+        ingredient: ingredient,
+        onEdit: () => _openForm(page, ingredient: ingredient, cubit: cubit),
+      ),
+    ));
+    await cubit.load(); // stock may have been adjusted
+  }
+
+  void _openForm(BuildContext context, {Ingredient? ingredient, IngredientsCubit? cubit}) => showDialog<void>(
         context: context,
         builder: (_) => BlocProvider.value(
-            value: context.read<IngredientsCubit>(), child: _IngredientForm(ingredient: ingredient)),
+            value: cubit ?? context.read<IngredientsCubit>(), child: _IngredientForm(ingredient: ingredient)),
       );
+}
+
+/// Low-stock and expiry warnings above the stock list. Reloads whenever the list does.
+class _AlertsBanner extends StatefulWidget {
+  const _AlertsBanner({required this.api, required this.refreshKey});
+  final InventoryApi api;
+  final Object refreshKey;
+
+  @override
+  State<_AlertsBanner> createState() => _AlertsBannerState();
+}
+
+class _AlertsBannerState extends State<_AlertsBanner> {
+  StockAlerts? _alerts;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(_AlertsBanner old) {
+    super.didUpdateWidget(old);
+    if (old.refreshKey != widget.refreshKey) _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final a = await widget.api.alerts();
+      if (mounted) setState(() => _alerts = a);
+    } catch (_) {
+      // Alerts are a convenience; the list itself still shows low stock.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = _alerts;
+    if (a == null || a.isEmpty) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    final today = DateTime.now();
+    final expired = a.expiring.where((b) => (b.daysLeft(today) ?? 1) < 0).length;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: scheme.errorContainer, borderRadius: BorderRadius.circular(12)),
+      child: DefaultTextStyle.merge(
+        style: TextStyle(color: scheme.onErrorContainer),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (a.lowStock.isNotEmpty)
+            Text('Low stock: ${a.lowStock.map((i) => '${i.name} (${formatQty(i.stock)} ${i.unit})').join(', ')}'),
+          if (a.expiring.isNotEmpty)
+            Text('${expired > 0 ? '$expired batch(es) expired, ' : ''}'
+                '${a.expiring.length - expired} expiring within 3 days: '
+                '${a.expiring.map((b) => b.ingredientName).toSet().join(', ')}'),
+        ]),
+      ),
+    );
+  }
 }
 
 class _IngredientTile extends StatelessWidget {
@@ -105,7 +179,7 @@ class _IngredientTile extends StatelessWidget {
           title: Text(i.isActive ? i.name : '${i.name} (inactive)'),
           subtitle: Text(
             'Minimum ${formatQty(i.minStockLevel)} ${i.baseUnit} · '
-            '${cost == null ? 'No purchases yet' : '${Money.format(Money.parsePaisa(cost))} per ${i.baseUnit} (latest)'}',
+            '${cost == null ? 'No purchases yet' : '${unitCostLabel(cost, i.baseUnit)} (latest)'}',
           ),
           trailing: Text(
             '${formatQty(i.currentStock)} ${i.baseUnit}',

@@ -4,6 +4,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
 from app.modules.inventory.models import Ingredient, StockBatch, Unit
@@ -33,7 +34,7 @@ def latest_unit_costs(db: Session, ingredient_ids: list[int] | None = None) -> d
     actual consumption cost comes from the batches consumed (FEFO) in the stock ledger."""
     q = (
         select(StockBatch.ingredient_id, StockBatch.unit_cost)
-        .distinct(StockBatch.ingredient_id)
+        .ext(distinct_on(StockBatch.ingredient_id))
         .order_by(StockBatch.ingredient_id, StockBatch.received_at.desc(), StockBatch.id.desc())
     )
     if ingredient_ids is not None:

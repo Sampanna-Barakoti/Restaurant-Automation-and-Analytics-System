@@ -16,6 +16,7 @@ import 'package:restaurant_app/features/inventory/data/inventory_api.dart';
 import 'package:restaurant_app/features/menu/data/menu_api.dart';
 import 'package:restaurant_app/features/orders/data/order.dart';
 import 'package:restaurant_app/features/orders/data/orders_api.dart';
+import 'package:restaurant_app/features/purchasing/data/purchasing_api.dart';
 import 'package:restaurant_app/features/tables/data/tables_api.dart';
 import 'package:restaurant_app/shared/models/user.dart';
 
@@ -323,5 +324,54 @@ void main() {
     expect(table.status, TableStatus.cleaning);
     expect(table.hasOpenVisit, isFalse);
     expect((await billing.list(from: DateTime.now(), to: DateTime.now())).map((b) => b.id), contains(bill.id));
+  }, skip: skip);
+
+  test('inventory ledger: purchase in kg, cook deducts FEFO, short stock blocks cooking', () async {
+    final admin = ApiClient(tokens: MemoryTokenStorage(), baseUrl: _url);
+    await AuthRepository(admin).login(_email, _password);
+    final tag = DateTime.now().millisecondsSinceEpoch;
+    final inventory = InventoryApi(admin), purchasing = PurchasingApi(admin), orders = OrdersApi(admin);
+    final rice = await inventory.saveIngredient(data: {'name': 'Rice $tag', 'base_unit': 'g', 'min_stock_level': '100'});
+    final menu = MenuApi(admin);
+    final cat = await menu.saveCategory(data: {'name': 'Ledger $tag'});
+    final dish = await menu.saveItem(
+        data: {'category_id': cat.id, 'name': 'Rice Bowl $tag', 'price': '200.00', 'is_vegetarian': true});
+    await inventory.saveRecipe(dish.id, [{'ingredient_id': rice.id, 'quantity': '0.2', 'unit_code': 'kg'}]);
+    final table = await TablesApi(admin).create(number: 4000 + tag % 999, capacity: 2);
+
+    // No stock yet: ordering is refused with a clear reason.
+    await expectLater(orders.place(table.id, [{'menu_item_id': dish.id, 'quantity': 1}]),
+        throwsA(isA<ApiException>().having((e) => e.message, 'message', contains('Not enough stock'))));
+
+    final supplier = await purchasing.saveSupplier(data: {'name': 'Supplier $tag'});
+    final expiry = DateTime.now().add(const Duration(days: 2));
+    var po = await purchasing.create(supplier.id, [
+      {'ingredient_id': rice.id, 'quantity': '0.5', 'unit_code': 'kg', 'unit_cost': '120',
+        'expiry_date': '${expiry.year}-${expiry.month.toString().padLeft(2, '0')}-${expiry.day.toString().padLeft(2, '0')}'},
+    ]);
+    expect(po.totalPaisa, 6000);
+    po = await purchasing.receive(po.id);
+    expect(po.status, PurchaseStatus.received);
+
+    final a = await orders.place(table.id, [{'menu_item_id': dish.id, 'quantity': 2}]); // 400 g of 500 g
+    final b = await orders.place(table.id, [{'menu_item_id': dish.id, 'quantity': 1}]); // 200 g: fits alone
+    await orders.startCooking(a.id);
+    var stock = (await inventory.ingredients()).firstWhere((i) => i.id == rice.id);
+    expect(stock.currentStock, '100.000');
+    expect(stock.isLowStock, isTrue);
+
+    await expectLater(orders.startCooking(b.id),
+        throwsA(isA<ApiException>().having((e) => e.message, 'message', contains('need 200 g, have 100 g'))));
+
+    await inventory.adjust(rice.id, '0.3', 'kg', 'stock_count', note: 'Found a bag');
+    await orders.startCooking(b.id);
+    stock = (await inventory.ingredients()).firstWhere((i) => i.id == rice.id);
+    expect(stock.currentStock, '200.000');
+    expect(stock.latestUnitCost, '0.1200'); // Rs 120/kg = Rs 0.12/g
+
+    final ledger = await inventory.movements(rice.id);
+    expect(ledger.map((m) => m.type).toSet(), {'purchase', 'consumption', 'adjustment'});
+    expect(ledger.fold<double>(0, (s, m) => s + double.parse(m.quantity)), 200); // ledger == stock
+    expect((await inventory.alerts()).lowStock.map((i) => i.id), isNot(contains(rice.id)));
   }, skip: skip);
 }

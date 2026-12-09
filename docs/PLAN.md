@@ -1,6 +1,6 @@
 # Restaurant Automation & Analytics System — Architecture and Development Plan
 
-Status: **Phase 4 in progress (4.1–4.8 done).**
+Status: **Phase 4 in progress (4.1–4.9 done).**
 
 ---
 
@@ -126,7 +126,7 @@ All stock is stored in each ingredient's **base unit** (g, ml or pcs). Other uni
 
 | Event | Stock effect | Ledger rows (`stock_movements`) |
 |---|---|---|
-| Order placed (PENDING / ACCEPTED) | **None.** An *availability check* blocks ordering items whose ingredients are short (added in 4.9, once purchases can put stock in; until then only the manual sold-out flag blocks ordering) | — |
+| Order placed (PENDING / ACCEPTED) | **None.** An *availability check* refuses a cart whose recipes need more than is in stock (nothing is reserved; the binding check is at Start cooking). Dishes without a recipe are not stock-tracked | — |
 | Order → PREPARING | **Deducted.** Recipe quantity × ordered quantity, taken from batches earliest-expiry-first (FEFO) at each batch's cost | `CONSUMPTION` (negative), one per batch used |
 | Cancelled before PREPARING | None, because nothing was deducted | — |
 | Cancelled after PREPARING | Food was cooked, so stock is **not** restored. The consumption is reclassified as waste | `REVERSAL` (+) and `WASTE` (−) per batch, plus a `waste_records` row (reason `cancelled_after_prep`) |
@@ -225,15 +225,15 @@ Role key: **C** customer session · **W** waiter · **K** kitchen · **A** admin
 | | `PATCH /menu/items/{id}/availability` (sold out / available) | K, A |
 | Recipes | `GET /menu/items/{id}/recipe` (base-unit quantities, estimated cost and gross margin from the latest batch prices; null cost when any price is missing), `PUT /menu/items/{id}/recipe` (replaces the whole recipe, rejects mixed dimensions) | A (K read-only) |
 | Ingredients | `GET /inventory/ingredients?include_inactive=&low_stock_only=` (A, K), `POST /inventory/ingredients`, `PATCH /inventory/ingredients/{id}` (base unit and stock are not editable) (A); `GET /units` (any staff) | A, K |
-| Stock | `GET /inventory/batches?expiring_within=`, `GET /inventory/movements?type=&ingredient=&from=&to=`, `POST /inventory/adjustments` | A |
-| Suppliers | `GET/POST/PATCH /suppliers` | A |
-| Purchases | `GET/POST/PATCH /purchase-orders`, `POST /purchase-orders/{id}/receive` | A |
+| Stock | `GET /inventory/batches?ingredient_id=&include_empty=` (K, A), `GET /inventory/alerts?expiring_within_days=3` (low stock + batches expiring or expired; K, A), `GET /inventory/movements?ingredient_id=&type=` (A), `POST /inventory/adjustments` (signed quantity in any compatible unit; found stock becomes a batch at the latest price, missing stock is taken FEFO) (A) | K, A |
+| Suppliers | `GET/POST/PATCH /suppliers` (deactivate, never delete) | A |
+| Purchases | `GET /purchase-orders?status=`, `POST /purchase-orders` (draft; units validated against each ingredient), `PATCH /purchase-orders/{id}` (draft → ordered, or cancelled; lines editable until received), `POST /purchase-orders/{id}/receive` (one batch per line, quantity and cost converted to the base unit) | A |
 | Waste | `POST /waste`, `GET /waste?from=&to=&reason=` | A (K may record) |
 | Customer orders | `GET /customer/orders` (this visit only), `POST /customer/orders` (prices taken from the DB; at most 3 pending per visit → 429; sold out → 409), `POST /customer/orders/{id}/cancel` (own orders, only while PENDING) | C |
 | Orders (staff) | `POST /orders` (waiter orders for a table: opens the visit if needed, starts ACCEPTED) | W, A |
 | | `GET /orders?status=&table_id=` (default: all active, oldest first), `GET /orders/{id}` | W, K, A |
 | | `POST /orders/{id}/accept`, `/reject` (reason required), `PUT /orders/{id}/items` (before cooking; kept dishes keep their price, change logged in history) | W, A |
-| | `POST /orders/{id}/start` (stock deduction and the short-stock 409 are added in 4.9), `/ready` | K, A |
+| | `POST /orders/{id}/start` (FEFO stock deduction; 409 listing short ingredients), `/ready` | K, A |
 | | `POST /orders/{id}/served` | W, K |
 | | `POST /orders/{id}/cancel` (reason required; after cooking: A only) | W, A |
 | Billing | `POST /sessions/{id}/bill` (create, or refresh until the first payment; 409 while any order is unserved), `GET /bills/{id}` (W, A), `GET /bills?from=&to=` (A), `GET /customer/bill` (C, own visit) | C, W, A |
@@ -246,7 +246,7 @@ Role key: **C** customer session · **W** waiter · **K** kitchen · **A** admin
 | | `GET /ml/recommendations?items=1,4` ("goes well with" in the cart) | C, W |
 | Realtime | `WS /ws?token=…`: every staff role receives all order events; a customer visit token receives only that visit's orders. Bad, expired or revoked tokens are refused (close code 1008), and the server closes the socket when the token expires so the client reconnects with a fresh one | all |
 
-WebSocket events: `order.created`, `order.updated` (since 4.7; payload = the order as returned by the REST API); `table.updated`, `bill.updated`, `stock.low` are planned with their modules. Clients re-sync over REST after every reconnect and keep a 30 s poll as a fallback.
+WebSocket events: `order.created`, `order.updated` (since 4.7; payload = the order as returned by the REST API), `bill.updated` (4.8), `stock.low` (4.9, staff only, after a deduction or adjustment leaves an ingredient at or below its minimum); `table.updated` is not needed yet (table boards refresh on use). Clients re-sync over REST after every reconnect and keep a 30 s poll as a fallback.
 
 Interactive API docs are generated automatically at `/docs`. A Postman collection will go in `tests/`.
 
@@ -348,7 +348,8 @@ Dependencies between modules: auth → users/tables → menu → ingredients/rec
   - [x] 4.6 waiter order management: staff order endpoints (accept, reject, edit before cooking, cancel, served, order for a table) with row locks so two waiters can't both act; Flutter waiter area with Orders and Tables tabs, order board (needs confirmation / in progress), reason dialogs, order editor reusing the customer menu and cart; board refreshes every 10 s
   - [x] 4.7 kitchen display and WebSockets: kitchen start/ready endpoints, in-process WebSocket hub (`app/modules/realtime`) pushing order events to staff and to the table's customer; Flutter `LiveUpdates` client (reconnect with backoff, fresh token, re-sync), live waiter board with "new order" / "order ready" alerts, kitchen display (New → Cooking → Ready columns), live customer order tracking
   - [x] 4.8 billing: bill generation and refresh, admin-only discounts, split payments, admin-only refunds (money only), settlement closes the visit and completes the orders, `bill.updated` pushed live; Flutter bill screen (from the table sheet) with cash change calculator, admin Bills (by day) and Settings sections; the customer phone shows "thank you" after payment instead of reopening the table
-  - [ ] 4.9 inventory ledger · 4.10 waste
+  - [x] 4.9 inventory ledger: `app/modules/inventory/ledger.py` is the only code that moves stock; FEFO deduction at Start cooking (idempotent via `stock_deducted_at`, row locks, 409 on shortage), cancel-after-cooking reclassified as waste with a `waste_records` row, ordering-time availability check, suppliers, purchase orders (draft → ordered → received), adjustments, alerts, `stock.low` push; tests assert `current_stock == SUM(movements) == SUM(batch remaining)`; Flutter admin Inventory (Stock with alerts, ingredient batches and ledger, adjust stock; Purchases; Suppliers)
+  - [ ] 4.10 waste
 - [ ] Phase 5: analytics
 - [ ] Phase 6: market basket analysis · forecasting · ingredient demand · segmentation · recommendations
 - [ ] Phase 7: integration and testing

@@ -13,9 +13,7 @@ import '../../features/auth/view/login_screen.dart';
 import '../../features/billing/data/billing_api.dart';
 import '../../features/billing/view/bills_screen.dart';
 import '../../features/customer/view/customer_app.dart';
-import '../../features/inventory/bloc/ingredients_cubit.dart';
-import '../../features/inventory/data/inventory_api.dart';
-import '../../features/inventory/view/ingredients_screen.dart';
+import '../../features/inventory/view/inventory_screen.dart';
 import '../../features/kitchen/view/availability_screen.dart';
 import '../../features/kitchen/view/kitchen_screen.dart';
 import '../../features/menu/bloc/menu_cubit.dart';
@@ -37,7 +35,7 @@ import '../api/live_updates.dart';
 const _adminSections = [
   (path: '/admin/tables', dest: ShellDestination('Tables', Icons.table_restaurant_outlined)),
   (path: '/admin/menu', dest: ShellDestination('Menu', Icons.restaurant_menu)),
-  (path: '/admin/ingredients', dest: ShellDestination('Ingredients', Icons.kitchen_outlined)),
+  (path: '/admin/inventory', dest: ShellDestination('Inventory', Icons.kitchen_outlined)),
   (path: '/admin/bills', dest: ShellDestination('Bills', Icons.receipt_long)),
   (path: '/admin/staff', dest: ShellDestination('Staff', Icons.people_outline)),
   (path: '/admin/settings', dest: ShellDestination('Settings', Icons.settings_outlined)),
@@ -101,13 +99,7 @@ GoRouter buildRouter(AuthBloc auth) {
               child: const MenuAdminScreen(),
             ),
           ),
-          GoRoute(
-            path: '/admin/ingredients',
-            builder: (c, _) => BlocProvider(
-              create: (c) => IngredientsCubit(InventoryApi(c.read<ApiClient>()))..load(),
-              child: const IngredientsScreen(),
-            ),
-          ),
+          GoRoute(path: '/admin/inventory', builder: (_, _) => const InventoryScreen()),
           GoRoute(path: '/admin/bills', builder: (c, _) => BillsScreen(api: BillingApi(c.read<ApiClient>()))),
           GoRoute(path: '/admin/settings', builder: (c, _) => SettingsScreen(api: BillingApi(c.read<ApiClient>()))),
           GoRoute(
