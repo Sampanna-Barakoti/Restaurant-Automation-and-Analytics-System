@@ -11,6 +11,7 @@ from app.modules.auth.router import router as auth_router
 from app.modules.inventory.router import router as inventory_router
 from app.modules.menu.router import router as menu_router
 from app.modules.ml.router import router as ml_router
+from app.modules.offers.router import router as offers_router
 from app.modules.orders.customer_router import router as customer_orders_router
 from app.modules.orders.router import router as orders_router
 from app.modules.realtime.router import router as realtime_router
@@ -53,6 +54,7 @@ api.include_router(auth_router)
 api.include_router(users_router)
 api.include_router(tables_router)
 api.include_router(menu_router)
+api.include_router(offers_router)
 api.include_router(inventory_router)
 api.include_router(customer_router)
 api.include_router(customer_orders_router)

@@ -1,3 +1,4 @@
+import '../../../core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
@@ -66,7 +67,7 @@ class _OrderCard extends StatelessWidget {
             ),
           for (final l in o.items)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 3),
+              padding: const EdgeInsets.symmetric(vertical: 4),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Padding(padding: const EdgeInsets.only(top: 2), child: VegBadge(isVeg: l.isVegetarian, size: 12)),
                 const SizedBox(width: 8),
@@ -114,7 +115,7 @@ class _StatusChip extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final (bg, fg) = switch (status) {
       OrderStatus.rejected || OrderStatus.cancelled => (scheme.errorContainer, scheme.onErrorContainer),
-      OrderStatus.ready => (const Color(0xFFDDF4DF), const Color(0xFF1B5E20)),
+      OrderStatus.ready => (AppColors.okSurface, AppColors.ok),
       _ => (scheme.secondaryContainer, scheme.onSecondaryContainer),
     };
     return Container(
@@ -145,11 +146,11 @@ class _Progress extends StatelessWidget {
             Expanded(
               child: Column(children: [
                 Container(
-                  height: 6,
+                  height: 8,
                   margin: const EdgeInsets.symmetric(horizontal: 2),
                   decoration: BoxDecoration(
                     color: i <= reached ? scheme.primary : scheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(3),
+                    borderRadius: BorderRadius.circular(4),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -157,7 +158,7 @@ class _Progress extends StatelessWidget {
                     style: TextStyle(
                         fontSize: 11,
                         color: i <= reached ? scheme.onSurface : scheme.onSurfaceVariant,
-                        fontWeight: i == reached ? FontWeight.w700 : FontWeight.normal)),
+                        fontWeight: i == reached ? FontWeight.w600 : FontWeight.normal)),
               ]),
             ),
         ]),

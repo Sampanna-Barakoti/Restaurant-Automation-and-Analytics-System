@@ -1,3 +1,4 @@
+import '../../../core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -16,10 +17,10 @@ import '../bloc/tables_cubit.dart';
 import '../data/tables_api.dart';
 
 Color statusColor(TableStatus s, ColorScheme scheme) => switch (s) {
-      TableStatus.available => const Color(0xFF2E7D32),
+      TableStatus.available => AppColors.ok,
       TableStatus.occupied => scheme.primary,
-      TableStatus.reserved => const Color(0xFF1565C0),
-      TableStatus.cleaning => const Color(0xFFB26A00),
+      TableStatus.reserved => AppColors.info,
+      TableStatus.cleaning => AppColors.warn,
       TableStatus.outOfService => scheme.outline,
     };
 
@@ -326,11 +327,11 @@ class _TableCard extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Container(
-            decoration: BoxDecoration(border: Border(left: BorderSide(color: color, width: 6))),
+            decoration: BoxDecoration(border: Border(left: BorderSide(color: color, width: 8))),
             padding: const EdgeInsets.all(14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Text('T${table.number}', style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
+                Text('T${table.number}', style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w600)),
                 const Spacer(),
                 if (mine) Tooltip(message: 'Assigned to you', child: Icon(Icons.star, color: theme.colorScheme.primary)),
               ]),

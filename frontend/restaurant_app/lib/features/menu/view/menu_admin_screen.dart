@@ -188,7 +188,7 @@ class _ItemCard extends StatelessWidget {
                 const SizedBox(height: 8),
                 Row(children: [
                   Text(Money.format(item.pricePaisa),
-                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
                   const Spacer(),
                   if (hidden)
                     const _Tag('Hidden')

@@ -240,7 +240,7 @@ class _PurchaseFormPageState extends State<PurchaseFormPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('New purchase')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        if (_suppliers!.isEmpty) const Text('Add a supplier first (Suppliers tab).'),
+        if (_suppliers!.isEmpty) const Text('Add a supplier first (Suppliers tab)'),
         DropdownButtonFormField<Supplier>(
           initialValue: _supplier,
           decoration: const InputDecoration(labelText: 'Supplier'),

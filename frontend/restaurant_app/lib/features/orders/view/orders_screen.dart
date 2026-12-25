@@ -178,11 +178,11 @@ class _WaiterOrderCard extends StatelessWidget {
             ),
           if (o.specialInstructions != null)
             Padding(
-              padding: const EdgeInsets.only(top: 6),
+              padding: const EdgeInsets.only(top: 8),
               child: Text('Note: ${o.specialInstructions}', style: const TextStyle(fontStyle: FontStyle.italic)),
             ),
           Padding(
-            padding: const EdgeInsets.only(top: 6),
+            padding: const EdgeInsets.only(top: 8),
             child: Text(Money.format(o.subtotalPaisa), style: theme.textTheme.titleSmall),
           ),
           const SizedBox(height: 8),

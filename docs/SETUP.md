@@ -4,12 +4,12 @@ Two ways to run the system: **locally** (how it was developed and tested) or wit
 
 ## What you need
 
-| Tool | Version used |
-|---|---|
-| Python | 3.11 |
-| PostgreSQL | 16 (any recent version works) |
-| Flutter | 3.47 (Dart 3.13), with Chrome for the web app |
-| Docker Desktop | only for the Docker route |
+| Tool           | Version used                                  |
+| -------------- | --------------------------------------------- |
+| Python         | 3.11                                          |
+| PostgreSQL     | 16 (any recent version works)                 |
+| Flutter        | 3.47 (Dart 3.13), with Chrome for the web app |
+| Docker Desktop | only for the Docker route                     |
 
 ## 1. Run locally
 

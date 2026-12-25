@@ -112,7 +112,7 @@ class _IngredientDetailPageState extends State<IngredientDetailPage> {
                 Text('Minimum ${formatQty(ing.minStockLevel)} ${ing.baseUnit}', style: theme.textTheme.bodySmall),
                 const SizedBox(height: 16),
                 Text('Batches (used earliest-expiry first)', style: theme.textTheme.titleMedium),
-                if (_batches!.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('No stock on hand.')),
+                if (_batches!.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('No stock on hand')),
                 for (final b in _batches!)
                   ListTile(
                     dense: true,
@@ -128,7 +128,7 @@ class _IngredientDetailPageState extends State<IngredientDetailPage> {
                   ),
                 const SizedBox(height: 16),
                 Text('Ledger', style: theme.textTheme.titleMedium),
-                if (_ledger!.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('No stock movements yet.')),
+                if (_ledger!.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('No stock movements yet')),
                 for (final m in _ledger!)
                   ListTile(
                     dense: true,
@@ -170,7 +170,7 @@ class _ExpiryBadge extends StatelessWidget {
                 : ('${d}d', scheme.primary);
     return SizedBox(
       width: 56,
-      child: Text(text, textAlign: TextAlign.center, style: TextStyle(color: color, fontWeight: FontWeight.w700)),
+      child: Text(text, textAlign: TextAlign.center, style: TextStyle(color: color, fontWeight: FontWeight.w600)),
     );
   }
 }

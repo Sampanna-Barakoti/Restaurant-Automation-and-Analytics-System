@@ -16,6 +16,8 @@ import '../../features/auth/view/login_screen.dart';
 import '../../features/billing/data/billing_api.dart';
 import '../../features/billing/view/bills_screen.dart';
 import '../../features/customer/view/customer_app.dart';
+import '../../features/offers/data/offers_api.dart';
+import '../../features/offers/view/offers_admin_screen.dart';
 import '../../features/inventory/data/inventory_api.dart';
 import '../../features/inventory/view/inventory_screen.dart';
 import '../../features/kitchen/view/availability_screen.dart';
@@ -41,6 +43,7 @@ import '../api/live_updates.dart';
 const _adminSections = [
   (path: '/admin/tables', dest: ShellDestination('Tables', Icons.table_restaurant_outlined)),
   (path: '/admin/menu', dest: ShellDestination('Menu', Icons.restaurant_menu)),
+  (path: '/admin/offers', dest: ShellDestination('Offers', Icons.local_offer_outlined)),
   (path: '/admin/inventory', dest: ShellDestination('Inventory', Icons.kitchen_outlined)),
   (path: '/admin/analytics', dest: ShellDestination('Analytics', Icons.insights_outlined)),
   (path: '/admin/bills', dest: ShellDestination('Bills', Icons.receipt_long)),
@@ -107,6 +110,7 @@ GoRouter buildRouter(AuthBloc auth) {
               child: const MenuAdminScreen(),
             ),
           ),
+          GoRoute(path: '/admin/offers', builder: (c, _) => OffersAdminScreen(api: OffersApi(c.read<ApiClient>()))),
           GoRoute(path: '/admin/inventory', builder: (_, _) => const InventoryScreen()),
           GoRoute(
             path: '/admin/analytics',

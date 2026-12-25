@@ -136,7 +136,7 @@ class _Receipt extends StatelessWidget {
     final theme = Theme.of(context);
     final b = bill;
     Widget row(String label, int paisa, {bool bold = false, bool negative = false}) {
-      final style = bold ? theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800) : null;
+      final style = bold ? theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600) : null;
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
         child: Row(children: [

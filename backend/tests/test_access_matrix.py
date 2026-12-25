@@ -31,6 +31,7 @@ POLICY: dict[tuple[str, str], set[str]] = {
     ("POST", "/auth/login"): ALL, ("POST", "/auth/refresh"): ALL,
     ("POST", "/public/tables/{qr_token}/session"): ALL,
     ("GET", "/menu/categories"): ALL, ("GET", "/menu/items"): ALL,  # the customer menu
+    ("GET", "/offers"): ALL,  # current offers; ?include_inactive is admin-only and checked in test_offers
     # any signed-in staff member
     ("GET", "/auth/me"): STAFF, ("GET", "/settings"): STAFF, ("GET", "/units"): STAFF,
     ("GET", "/orders"): STAFF, ("GET", "/orders/{order_id}"): STAFF,
@@ -63,6 +64,7 @@ POLICY: dict[tuple[str, str], set[str]] = {
         ("POST", "/menu/categories"), ("PATCH", "/menu/categories/{category_id}"), ("POST", "/menu/items"),
         ("PATCH", "/menu/items/{item_id}"), ("POST", "/menu/items/{item_id}/image"),
         ("PUT", "/menu/items/{item_id}/recipe"),
+        ("POST", "/offers"), ("PATCH", "/offers/{offer_id}"), ("POST", "/offers/{offer_id}/image"),
         ("GET", "/ml/basket"), ("POST", "/ml/basket/train"), ("GET", "/ml/ingredient-forecast"),
         ("POST", "/ml/ingredient-forecast/train"), ("GET", "/ml/runs"), ("GET", "/ml/sales-forecast"),
         ("POST", "/ml/sales-forecast/train"), ("GET", "/ml/segmentation"), ("POST", "/ml/segmentation/train"),

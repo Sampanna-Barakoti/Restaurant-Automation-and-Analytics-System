@@ -1,3 +1,4 @@
+import '../../core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -32,16 +33,16 @@ class DemoBanner extends StatelessWidget {
           label: 'Demo data',
           child: Container(
             width: double.infinity,
-            color: Colors.amber.shade300,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            color: AppColors.warnSurface,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: const Row(
               children: [
-                Icon(Icons.science_outlined, size: 18, color: Colors.black87),
+                Icon(Icons.science_outlined, size: 18, color: Color(0xFF3A2A00)),
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     'DEMO DATA: synthetic history for demos and ML testing, not real sales.',
-                    style: TextStyle(color: Colors.black87, fontWeight: FontWeight.w600),
+                    style: TextStyle(color: Color(0xFF3A2A00), fontWeight: FontWeight.w600),
                   ),
                 ),
               ],

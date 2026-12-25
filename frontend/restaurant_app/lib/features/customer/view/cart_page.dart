@@ -25,6 +25,10 @@ class CartBar extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
         child: FilledButton(
           onPressed: onPressed,
+          style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(56),
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              shape: const StadiumBorder()),
           child: Row(children: [
             Text('${cart.count} item${cart.count == 1 ? '' : 's'}'),
             const SizedBox(width: 12),
@@ -87,8 +91,8 @@ class _CartPageState extends State<CartPage> {
               ),
             const Divider(),
             Row(children: [
-              const Expanded(child: Text('Subtotal', style: TextStyle(fontWeight: FontWeight.w700))),
-              Text(Money.format(cart.totalPaisa), style: const TextStyle(fontWeight: FontWeight.w700)),
+              const Expanded(child: Text('Subtotal', style: TextStyle(fontWeight: FontWeight.w600))),
+              Text(Money.format(cart.totalPaisa), style: const TextStyle(fontWeight: FontWeight.w600)),
             ]),
             const SizedBox(height: 12),
             Text(widget.confirmMessage),
@@ -124,7 +128,7 @@ class _CartPageState extends State<CartPage> {
     return Scaffold(
       appBar: AppBar(title: Text(widget.title)),
       body: cart.lines.isEmpty
-          ? const Center(child: Text('Your cart is empty.'))
+          ? const Center(child: Text('Your cart is empty'))
           : Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 760),

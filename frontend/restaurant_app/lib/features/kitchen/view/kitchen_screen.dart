@@ -87,12 +87,12 @@ class _Ticket extends StatelessWidget {
           const Divider(),
           for (final l in o.items)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 3),
+              padding: const EdgeInsets.symmetric(vertical: 4),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${l.quantity}×', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                Text('${l.quantity}×', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
                 const SizedBox(width: 8),
                 Padding(padding: const EdgeInsets.only(top: 4), child: VegBadge(isVeg: l.isVegetarian, size: 12)),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(l.name, style: theme.textTheme.titleMedium),

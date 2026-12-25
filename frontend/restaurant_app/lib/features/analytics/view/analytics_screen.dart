@@ -1,3 +1,4 @@
+import '../../../core/theme/app_theme.dart';
 import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
@@ -12,8 +13,8 @@ import '../../menu/data/menu_api.dart';
 import '../data/analytics_api.dart';
 
 // Chart colours (validated for colour-blind separation on the light surface).
-const revenueColor = Color(0xFF257DE0);
-const profitColor = Color(0xFFF47230);
+const revenueColor = AppColors.ink;
+const profitColor = AppColors.accent;
 const vegColor = Color(0xFF008A17);
 const nonVegColor = Color(0xFFEC4647);
 
@@ -278,7 +279,7 @@ class NoData extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Text('No paid orders in this period.'));
+      const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Text('No paid orders in this period'));
 }
 
 class _Kpis extends StatelessWidget {
@@ -434,9 +435,9 @@ class LegendDot extends StatelessWidget {
       Container(
         width: 12,
         height: 12,
-        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3)),
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(4)),
       ),
-      const SizedBox(width: 6),
+      const SizedBox(width: 8),
       Flexible(child: Text(label)),
     ],
   );
@@ -462,7 +463,7 @@ class _RankBars extends StatelessWidget {
                 Row(
                   children: [
                     Icon(Icons.circle, size: 10, color: d.isVeg ? vegColor : nonVegColor),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 8),
                     Expanded(child: Text(d.name, overflow: TextOverflow.ellipsis)),
                     Text('${d.quantity} sold · ${Money.format(d.revenue)}'),
                   ],
@@ -520,7 +521,7 @@ class _VegSplit extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         LegendDot(vegColor, 'Veg: ${s.vegItems} items (${pct(s.vegItems)}) · ${Money.format(s.vegRevenue)}'),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         LegendDot(
           nonVegColor,
           'Non-veg: ${s.nonVegItems} items (${pct(s.nonVegItems)}) · ${Money.format(s.nonVegRevenue)}',
@@ -592,7 +593,7 @@ class _IngredientTable extends StatelessWidget {
       (r) => r.usedCost > 0 || r.wastedCost > 0 || r.usedQty != '0.000' || r.wastedQty != '0.000',
     );
     if (active.isEmpty) {
-      return const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Text('No ingredients used or wasted.'));
+      return const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Text('No ingredients used or wasted'));
     }
     return dataTable(
       ['Ingredient', 'Used', 'Cost', 'Wasted', 'Waste cost'],

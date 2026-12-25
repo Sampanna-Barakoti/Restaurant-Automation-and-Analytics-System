@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/money.dart';
 import '../../../shared/models/load_status.dart';
 import '../../../shared/widgets/menu_widgets.dart';
@@ -22,79 +23,57 @@ class CustomerMenuPage extends StatelessWidget {
           return ErrorView(message: state.error!, onRetry: menu.load);
         }
         final items = state.visibleItems;
+        // With "All" selected the dishes are grouped under their category; otherwise it is one grid.
+        final groups = <MenuCategory, List<MenuItem>>{
+          for (final c in state.categories)
+            c: [for (final i in items) if (i.categoryId == c.id) i],
+        }..removeWhere((_, v) => v.isEmpty);
         return RefreshIndicator(
           onRefresh: menu.load,
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                sliver: SliverToBoxAdapter(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    TextField(
-                      decoration: const InputDecoration(
-                          hintText: 'Search the menu', prefixIcon: Icon(Icons.search), isDense: true),
-                      onChanged: menu.search,
-                    ),
-                    const SizedBox(height: 12),
-                    SegmentedButton<VegFilter>(
-                      segments: const [
-                        ButtonSegment(value: VegFilter.all, label: Text('All')),
-                        ButtonSegment(value: VegFilter.veg, label: Text('Veg'), icon: VegBadge(isVeg: true, size: 14)),
-                        ButtonSegment(
-                            value: VegFilter.nonVeg, label: Text('Non-veg'), icon: VegBadge(isVeg: false, size: 14)),
-                      ],
-                      selected: {state.veg},
-                      onSelectionChanged: (s) => menu.filterVeg(s.first),
-                    ),
-                  ]),
-                ),
-              ),
-              SliverToBoxAdapter(
-                child: SizedBox(
-                  height: 56,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: const Text('All'),
-                          selected: state.categoryId == null,
-                          onSelected: (_) => menu.filterCategory(null),
-                        ),
-                      ),
-                      for (final c in state.categories)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            label: Text(c.name),
-                            selected: state.categoryId == c.id,
-                            onSelected: (_) => menu.filterCategory(c.id),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
+              SliverToBoxAdapter(child: _SearchRow(state: state)),
+              SliverToBoxAdapter(child: CategoryRow(state: state)),
               if (items.isEmpty)
                 SliverFillRemaining(
                   hasScrollBody: false,
                   child: EmptyView(
                     icon: Icons.no_meals_outlined,
-                    message: state.items.isEmpty ? 'The menu is not available yet.' : 'Nothing matches your search.',
+                    message: state.items.isEmpty ? 'The menu is not available yet' : 'Nothing matches your search',
                   ),
                 )
               else
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                  sliver: SliverList.separated(
-                    itemCount: items.length,
-                    separatorBuilder: (_, _) => const Divider(height: 24),
-                    itemBuilder: (_, i) => DishTile(item: items[i]),
+                for (final g in groups.entries) ...[
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                    sliver: SliverToBoxAdapter(
+                      child: Row(children: [
+                        Text(g.key.name, style: Theme.of(context).textTheme.titleLarge),
+                        const SizedBox(width: 8),
+                        Text('${g.value.length}',
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodyMedium
+                                ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                      ]),
+                    ),
                   ),
-                ),
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    sliver: SliverGrid.builder(
+                      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                        maxCrossAxisExtent: 240,
+                        mainAxisExtent: 292,
+                        crossAxisSpacing: 12,
+                        mainAxisSpacing: 12,
+                      ),
+                      itemCount: g.value.length,
+                      itemBuilder: (_, i) => DishCard(item: g.value[i]),
+                    ),
+                  ),
+                ],
+              const SliverToBoxAdapter(child: SizedBox(height: 24)),
             ],
           ),
         );
@@ -103,8 +82,126 @@ class CustomerMenuPage extends StatelessWidget {
   }
 }
 
-class DishTile extends StatelessWidget {
-  const DishTile({super.key, required this.item});
+class _SearchRow extends StatelessWidget {
+  const _SearchRow({required this.state});
+  final MenuState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final menu = context.read<MenuCubit>();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        TextField(
+          decoration: InputDecoration(
+            hintText: 'Search',
+            prefixIcon: const Icon(Icons.search),
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(vertical: 14),
+            border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
+            fillColor: Theme.of(context).colorScheme.surface,
+          ),
+          onChanged: menu.search,
+        ),
+        const SizedBox(height: 12),
+        Row(children: [
+          for (final (f, label) in const [
+            (VegFilter.all, 'All'),
+            (VegFilter.veg, 'Veg'),
+            (VegFilter.nonVeg, 'Non-veg'),
+          ])
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                avatar: f == VegFilter.all ? null : VegBadge(isVeg: f == VegFilter.veg, size: 14),
+                label: Text(label),
+                selected: state.veg == f,
+                showCheckmark: false,
+                shape: const StadiumBorder(),
+                onSelected: (_) => menu.filterVeg(f),
+              ),
+            ),
+        ]),
+      ]),
+    );
+  }
+}
+
+/// Round category tiles: the first letter on a soft tile, the chosen one outlined in the accent.
+class CategoryRow extends StatelessWidget {
+  const CategoryRow({super.key, required this.state, this.onPicked});
+  final MenuState state;
+
+  /// Called after a category is chosen (the Home page uses it to open the Menu tab).
+  final VoidCallback? onPicked;
+
+  @override
+  Widget build(BuildContext context) {
+    final menu = context.read<MenuCubit>();
+    Widget tile(String label, Widget glyph, bool selected, VoidCallback onTap) {
+      final scheme = Theme.of(context).colorScheme;
+      return Padding(
+        padding: const EdgeInsets.only(right: 16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(32),
+          onTap: onTap,
+          child: SizedBox(
+            width: 68,
+            child: Column(children: [
+              Container(
+                width: 56,
+                height: 56,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: selected ? scheme.primaryContainer : scheme.surface,
+                  border: Border.all(color: selected ? scheme.primary : scheme.outlineVariant, width: selected ? 2 : 1),
+                ),
+                child: glyph,
+              ),
+              const SizedBox(height: 8),
+              Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: selected ? AppColors.orangeText : scheme.onSurfaceVariant)),
+            ]),
+          ),
+        ),
+      );
+    }
+
+    final accent = Theme.of(context).colorScheme.primary;
+    return SizedBox(
+      height: 104,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 16, 0, 0),
+        children: [
+          tile('All', Icon(Icons.apps, color: accent), state.categoryId == null, () {
+            menu.filterCategory(null);
+            onPicked?.call();
+          }),
+          for (final c in state.categories)
+            tile(
+              c.name,
+              Text(c.name.characters.first.toUpperCase(),
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w500, color: accent)),
+              state.categoryId == c.id,
+              () {
+                menu.filterCategory(c.id);
+                onPicked?.call();
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class DishCard extends StatelessWidget {
+  const DishCard({super.key, required this.item});
   final MenuItem item;
 
   @override
@@ -113,46 +210,67 @@ class DishTile extends StatelessWidget {
     final qty = context.select((CartCubit c) => c.state.quantityOf(item.id));
     return Opacity(
       opacity: item.isAvailable ? 1 : 0.5,
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              VegBadge(isVeg: item.isVegetarian),
-              const SizedBox(width: 8),
-              Expanded(child: Text(item.name, style: theme.textTheme.titleMedium)),
-            ]),
-            const SizedBox(height: 4),
-            Text(Money.format(item.pricePaisa), style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-            if (item.description != null) ...[
-              const SizedBox(height: 4),
-              Text(item.description!,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-            ],
-          ]),
-        ),
-        const SizedBox(width: 12),
-        Column(children: [
-          MenuImage(url: item.fullImageUrl, width: 96, height: 80),
-          const SizedBox(height: 8),
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          // A fixed-size box: StackFit.expand makes the photo fill all of it, whatever the photo's own shape.
           SizedBox(
-            width: 112,
-            child: !item.isAvailable
-                ? const Text('Sold out', textAlign: TextAlign.center)
-                : qty == 0
-                    ? OutlinedButton(
+            height: 112,
+            child: Stack(fit: StackFit.expand, children: [
+              MenuImage(url: item.fullImageUrl, radius: 0),
+              Positioned(
+                left: 8,
+                top: 8,
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(color: theme.colorScheme.surface, borderRadius: BorderRadius.circular(8)),
+                  child: VegBadge(isVeg: item.isVegetarian, size: 14),
+                ),
+              ),
+            ]),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleMedium),
+                const SizedBox(height: 4),
+                Expanded(
+                  child: Text(item.description ?? (item.prepTimeMinutes != null ? '${item.prepTimeMinutes} min' : ''),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                ),
+                Row(children: [
+                  Expanded(child: Text(Money.format(item.pricePaisa), style: theme.textTheme.titleMedium)),
+                  if (!item.isAvailable)
+                    Text('Sold out', style: theme.textTheme.labelMedium)
+                  else if (qty == 0)
+                    Semantics(
+                      label: 'Add ${item.name}',
+                      button: true,
+                      container: true,
+                      excludeSemantics: true,
+                      onTap: () => context.read<CartCubit>().add(item),
+                      child: IconButton.filled(
                         onPressed: () => context.read<CartCubit>().add(item),
-                        child: Text('Add', semanticsLabel: 'Add ${item.name}'),
-                      )
-                    : QuantityStepper(
-                        quantity: qty,
-                        label: item.name,
-                        onChanged: (q) => context.read<CartCubit>().setQuantity(item, q),
+                        icon: const Icon(Icons.add),
                       ),
+                    ),
+                ]),
+                if (item.isAvailable && qty > 0) ...[
+                  const SizedBox(height: 8),
+                  QuantityStepper(
+                    quantity: qty,
+                    label: item.name,
+                    onChanged: (q) => context.read<CartCubit>().setQuantity(item, q),
+                  ),
+                ],
+              ]),
+            ),
           ),
         ]),
-      ]),
+      ),
     );
   }
 }
@@ -175,7 +293,7 @@ class QuantityStepper extends StatelessWidget {
           onPressed: () => onChanged(quantity - 1),
           icon: Icon(quantity == 1 ? Icons.delete_outline : Icons.remove, size: 20),
         ),
-        Text('$quantity', style: const TextStyle(fontWeight: FontWeight.w700)),
+        Text('$quantity', style: const TextStyle(fontWeight: FontWeight.w600)),
         IconButton(
           visualDensity: VisualDensity.compact,
           tooltip: 'One more $label',

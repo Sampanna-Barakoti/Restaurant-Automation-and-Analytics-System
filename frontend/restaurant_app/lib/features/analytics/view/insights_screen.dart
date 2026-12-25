@@ -239,7 +239,7 @@ class _SalesForecastBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (d.forecast.isEmpty) return const Text('No forecast stored for this run.');
+    if (d.forecast.isEmpty) return const Text('No forecast stored for this run');
     final day = DateFormat.MMMd(), weekday = DateFormat('EEE d MMM');
     final all = [...d.history, ...d.forecast];
     final h = d.history.length;
